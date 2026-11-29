@@ -23,4 +23,9 @@
     <string name="sview_add_custom_font">Add font (ttf,otf)</string>
     <string name="sview_charging">Charging</string>
     <string name="audio_playing">Audio Playing</string>
+    <string name="sview_pulse_title">Pulse Measure</string>
+    <string name="sview_pulse_idle">Tap \"Measure\" and place finger on sensor.</string>
+    <string name="sview_pulse_start">Measure</string>
+    <string name="sview_stop">Stop</string>
+    <string name="sview_pulse_app_missing">OpenHealth app not installed.</string>
 </resources>

@@ -238,6 +238,98 @@ object SViewUIHelper {
             }
         }
 
+        val pulseBpmView = rootView.findViewById<TextView>(R.id.sview_pulse_bpm)
+        val pulseStatusView = rootView.findViewById<TextView>(R.id.sview_pulse_status)
+        val pulseToggleBtn = rootView.findViewById<android.widget.Button>(R.id.btn_pulse_toggle)
+        var isPulseMeasuring = false
+
+        fun isHealthInstalled(pkgName: String): Boolean {
+            return try {
+                context.packageManager.getPackageInfo(pkgName, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun sendPulseCommand(cmd: String) {
+            val targetPkg = "com.openhealth"
+            if (!isHealthInstalled(targetPkg)) {
+                if (cmd == "START") {
+                    pulseStatusView?.text = context.getString(R.string.sview_pulse_app_missing)
+                }
+                return
+            }
+
+            try {
+                val intent = Intent().apply {
+                    setClassName(targetPkg, "$targetPkg.PulseMeasure")
+                    putExtra("cmd", cmd)
+                    addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                if (cmd == "START") {
+                    pulseStatusView?.text = "Ошибка запуска службы: ${e.javaClass.simpleName}"
+                }
+            }
+        }
+
+        val pulseResultReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                if (intent?.action != "com.sviewoverlay.s5.ACTION_PULSE_RESULT") return
+                val bpm = intent.getIntExtra("bpm", 0)
+                val status = intent.getStringExtra("status") ?: ""
+                val measuring = intent.getBooleanExtra("isMeasuring", false)
+
+                isPulseMeasuring = measuring
+                pulseStatusView?.text = status
+                if (bpm > 0) {
+                    pulseBpmView?.text = bpm.toString()
+                } else if (measuring) {
+                    pulseBpmView?.text = "--"
+                }
+
+                if (measuring) {
+                    pulseToggleBtn?.text = context.getString(R.string.sview_stop)
+                    pulseToggleBtn?.setBackgroundColor("#FFC62828".toColorInt())
+                } else {
+                    pulseToggleBtn?.text = context.getString(R.string.sview_pulse_start)
+                    pulseToggleBtn?.setBackgroundColor("#FF2E7D32".toColorInt())
+                }
+            }
+        }
+
+        rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                androidx.core.content.ContextCompat.registerReceiver(
+                    context,
+                    pulseResultReceiver,
+                    android.content.IntentFilter("com.sviewoverlay.s5.ACTION_PULSE_RESULT"),
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+                )
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                if (isPulseMeasuring) {
+                    isPulseMeasuring = false
+                    sendPulseCommand("STOP")
+                }
+                try {
+                    context.unregisterReceiver(pulseResultReceiver)
+                } catch (_: Exception) {
+                }
+            }
+        })
+
+        pulseToggleBtn?.setOnClickListener {
+            sendPulseCommand(if (isPulseMeasuring) "STOP" else "START")
+        }
+
         renderNotifications()
         SViewNotificationService.onNotificationsUpdated = {
             rootView.post { renderNotifications() }
@@ -695,14 +787,20 @@ object SViewUIHelper {
         rootView.findViewById<View>(R.id.menu_item_geometry)
             ?.setOnClickListener { viewFlipper.displayedChild = 4 }
         // Открытие "Другое", И его под-пункты.
-        listOf(R.id.btn_open_extra, R.id.btn_notif_back, R.id.btn_fonts_back).forEach { id ->
-            rootView.findViewById<View>(id)?.setOnClickListener { viewFlipper.displayedChild = 6 }
+        listOf(R.id.btn_open_extra, R.id.btn_notif_back, R.id.btn_fonts_back, R.id.btn_pulse_back).forEach { id ->
+            rootView.findViewById<View>(id)?.setOnClickListener {
+                if (isPulseMeasuring) {
+                    isPulseMeasuring = false
+                    sendPulseCommand("STOP")
+                }
+                viewFlipper.displayedChild = 6 }
         }
         rootView.findViewById<View>(R.id.menu_item_notifications)
             ?.setOnClickListener { viewFlipper.displayedChild = 1 }
         rootView.findViewById<View>(R.id.menu_item_fonts)
             ?.setOnClickListener { viewFlipper.displayedChild = 7 }
-
+        rootView.findViewById<View>(R.id.menu_item_pulse)
+            ?.setOnClickListener { viewFlipper.displayedChild = 8 }
     }
 
     data class ContactInfo(
