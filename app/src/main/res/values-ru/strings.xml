@@ -24,4 +24,6 @@
     <string name="sview_pulse_start">Измерить</string>
     <string name="sview_stop">Остановить</string>
     <string name="sview_pulse_app_missing">\"OpenHealth\" Не установлен.</string>
+    <string name="sview_steps_format">%1$d</string>
+
 </resources>

@@ -20,10 +20,10 @@
 
         <ImageView
             android:id="@+id/btn_pulse_back"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="#44000000"
-            android:padding="6dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:importantForAccessibility="no"
+            android:padding="10dp"
             android:src="@drawable/tw_ic_ab_back_mtrl" />
 
         <TextView
@@ -54,8 +54,8 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
                 android:layout_marginTop="0dp"
+                android:layout_marginEnd="6dp"
                 android:text="BPM"
                 android:textColor="#B3FFFFFF"
                 android:textSize="16sp" />

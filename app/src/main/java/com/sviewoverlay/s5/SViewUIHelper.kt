@@ -24,6 +24,7 @@ import androidx.core.net.toUri
 
 object SViewUIHelper {
 
+    private var cachedStepsCount: Int = 0
     val wallpapersMap = linkedMapOf(
         "sview_wallpaper_default_000" to R.drawable.sview_wallpaper_default_000,
         "sview_wallpaper_default_001" to R.drawable.sview_wallpaper_default_001,
@@ -37,6 +38,7 @@ object SViewUIHelper {
         "sview_wallpaper_default_009" to R.drawable.sview_wallpaper_default_009
     )
 
+    @Suppress("DEPRECATION")
     fun setupUI(context: Context, rootView: View, onCloseForPicker: () -> Unit) {
         val config = SViewConfig.load(context)
 
@@ -323,12 +325,81 @@ object SViewUIHelper {
                     context.unregisterReceiver(pulseResultReceiver)
                 } catch (_: Exception) {
                 }
+
+                try {
+                    val syncIntent = Intent().apply {
+                        setClassName("com.openhealth", "com.openhealth.StepTrackerService")
+                        putExtra("cmd", "SYNC_STEPS")
+                        addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        context.startForegroundService(syncIntent)
+                    } else {
+                        context.startService(syncIntent)
+                    }
+                } catch (_: Exception) {
+                }
             }
         })
 
         pulseToggleBtn?.setOnClickListener {
             sendPulseCommand(if (isPulseMeasuring) "STOP" else "START")
         }
+
+        val stepsTextView = rootView.findViewById<TextView>(R.id.sview_steps_text)
+
+        fun renderSteps(steps: Int) {
+            cachedStepsCount = steps.coerceAtLeast(0)
+            stepsTextView?.text = context.getString(R.string.sview_steps_format, cachedStepsCount)
+        }
+
+        fun syncStepsFromOpenHealth() {
+            val targetPkg = "com.openhealth"
+            if (!isHealthInstalled(targetPkg)) return
+            try {
+                val intent = Intent().apply {
+                    setClassName(targetPkg, "$targetPkg.StepTrackerService")
+                    putExtra("cmd", "SYNC_STEPS")
+                    addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val stepsReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                if (intent?.action != "com.sviewoverlay.s5.ACTION_STEPS_UPDATE") return
+                val steps = intent.getIntExtra("steps", -1)
+                if (steps >= 0) {
+                    renderSteps(steps)
+                }
+            }
+        }
+
+        rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                renderSteps(cachedStepsCount)
+                androidx.core.content.ContextCompat.registerReceiver(
+                    context,
+                    stepsReceiver,
+                    android.content.IntentFilter("com.sviewoverlay.s5.ACTION_STEPS_UPDATE"),
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+                )
+                syncStepsFromOpenHealth()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                try {
+                    context.unregisterReceiver(stepsReceiver)
+                } catch (_: Exception) {
+                }
+                syncStepsFromOpenHealth()
+            }
+        })
 
         renderNotifications()
         SViewNotificationService.onNotificationsUpdated = {
@@ -687,7 +758,7 @@ object SViewUIHelper {
 
 
         // Применение шрифта.
-        applyFont(context, config.fontKey, clockView, dateView, batteryView)
+        applyFont(context, config.fontKey, clockView, dateView, batteryView, stepsTextView)
 
         val fontsListContainer = rootView.findViewById<LinearLayout>(R.id.fonts_list_container)
 
@@ -748,7 +819,11 @@ object SViewUIHelper {
                     setOnClickListener {
                         config.fontKey = key
                         config.save(context)
-                        applyFont(context, key, clockView, dateView, batteryView)
+                        if (stepsTextView != null) {
+                            applyFont(context, key, clockView, dateView, batteryView, stepsTextView)
+                        } else {
+                            applyFont(context, key, clockView, dateView, batteryView)
+                        }
                         renderFontsList()
                     }
                 }
