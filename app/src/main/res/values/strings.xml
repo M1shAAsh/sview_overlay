@@ -28,4 +28,6 @@
     <string name="sview_pulse_start">Measure</string>
     <string name="sview_stop">Stop</string>
     <string name="sview_pulse_app_missing">OpenHealth app not installed.</string>
+    <string name="sview_steps_format">%1$d</string>
+
 </resources>
