@@ -693,12 +693,12 @@ object SViewUIHelper {
 
         fun updateAudioIcons() {
             speakerBtn.setImageResource(
-                if (isSpeakerActive) R.drawable.during_call_btn_speaker_normal_on
-                else R.drawable.during_call_btn_speaker_normal
+                if (isSpeakerActive) R.drawable.call_btn_speaker_normal_on
+                else R.drawable.call_btn_speaker_normal
             )
             muteBtn.setImageResource(
-                if (isMuteActive) R.drawable.during_call_btn_mute_normal_on
-                else R.drawable.during_call_btn_mute_normal
+                if (isMuteActive) R.drawable.call_btn_mute_normal_on
+                else R.drawable.call_btn_mute_normal
             )
         }
         // Переключение громкой связи

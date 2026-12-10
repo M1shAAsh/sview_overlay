@@ -14,7 +14,7 @@
     <string name="sview_apply">Применить</string>
     <string name="sview_unknown_number">Неизвестный номер</string>
     <string name="sview_incoming_call">Входящий звонок</string>
-    <string name="sview_fonts_title">Шрифты и цвета</string>
+    <string name="sview_fonts_title">Шрифты</string>
     <string name="sview_other_title">Другое</string>
     <string name="sview_add_custom_font">Добавить шрифт (ttf,otf)</string>
     <string name="sview_charging">Зарядка</string>
@@ -25,5 +25,20 @@
     <string name="sview_stop">Остановить</string>
     <string name="sview_pulse_app_missing">\"OpenHealth\" Не установлен.</string>
     <string name="sview_steps_format">%1$d</string>
+    <string name="sview_restart_service">Перезапустить сервис</string>
+    <string name="sview_menu">Настройки SViewOverlay</string>
+    <string name="menu_getevent_get">Получение путей у getevent…</string>
+    <string name="menu_getevent_no_paths">Пути getevent Не были найдены!</string>
+    <string name="menu_hall">Датчик Холла</string>
+    <string name="menu_save">Сохранить</string>
+    <string name="menu_cancel">Отменить</string>
+    <string name="menu_update">Обновить</string>
+    <string name="weather_city">Город</string>
+    <string name="weather_lat">Широта</string>
+    <string name="weather_lon">Долгота</string>
+    <string name="weather_set_manual">Выставить координаты</string>
+
+    <string name="weather_format">Формат температуры</string>
+    <string name="weather_settings">Настройка погоды</string>
 
 </resources>

@@ -31,8 +31,9 @@ class SViewService : Service() {
     // Переменные для опроса датчика Холла
     @Volatile
     private var isMonitoring = false
-    private var sensorThread: Thread? = null
     private var lastCoverClosedState: Boolean? = null
+    private var sensorThread: Thread? = null
+    private var activeSuProcess: Process? = null
 
     private lateinit var headsUpController: HeadsUpController
 
@@ -61,47 +62,49 @@ class SViewService : Service() {
                     SViewUIHelper.applyWallpaper(this, wallpaperImage, "custom")
                 }
             }
+            "ACTION_RELOAD_HALL_SENSOR" -> {
+                reloadHallSensorMonitor()
+                return START_STICKY
+            }
         }
         return START_STICKY
     }
 
+    private fun resolveConfiguredEventPath(): String {
+        val config = SViewConfig.load(this)
+        val configured = config.hallEventPath
+        val cleaned = configured.trim()
+        return if (cleaned.startsWith("/dev/input/")) cleaned else "/dev/input/event14"
+    }
+
+    fun reloadHallSensorMonitor() {
+        stopHallSensorMonitor()
+        startHallSensorMonitor()
+    }
     private fun startHallSensorMonitor() {
         if (isMonitoring) return
         isMonitoring = true
 
         sensorThread = Thread {
             while (isMonitoring) {
+                val eventPath = resolveConfiguredEventPath()
                 var suProcess: Process? = null
                 try {
                     suProcess = Runtime.getRuntime().exec("su")
+                    activeSuProcess = suProcess
                     val os = DataOutputStream(suProcess.outputStream)
                     val reader = BufferedReader(InputStreamReader(suProcess.inputStream))
 
                     os.writeBytes("setenforce 0\n")
-                    os.writeBytes("grep -l 'SW  (0005):' /sys/class/input/event*/device/capabilities/sw 2>/dev/null | head -n 1\n")
-                    os.writeBytes("echo '---DEV_END---'\n")
                     os.flush()
 
-                    var devLine: String?
-                    var foundEventPath = "/dev/input/event13"
-                    while (reader.readLine().also { devLine = it } != null) {
-                        if (devLine == "---DEV_END---") break
-                        val clean = devLine?.trim() ?: ""
-                        if (clean.contains("event")) {
-                            val eventName = clean.substringAfter("/sys/class/input/").substringBefore("/")
-                            if (eventName.startsWith("event")) {
-                                foundEventPath = "/dev/input/$eventName"
-                            }
-                        }
-                    }
-
                     while (isMonitoring) {
-                        os.writeBytes("getevent -p $foundEventPath | grep 'SW  (0005):'\n")
-                        os.writeBytes("echo '---END---'\n")
+                        os.writeBytes("getevent -p $eventPath 2>/dev/null | grep '0005'\n")
+                        os.writeBytes("echo '---SW_END---'\n")
                         os.flush()
 
+                        val sb = StringBuilder()
                         var line: String?
-                        var rawResult = ""
                         var streamClosed = false
                         while (true) {
                             line = reader.readLine()
@@ -109,13 +112,14 @@ class SViewService : Service() {
                                 streamClosed = true
                                 break
                             }
-                            if (line == "---END---") break
-                            rawResult += line
+                            if (line == "---SW_END---") break
+                            sb.append(line).append('\n')
                         }
-                        if (streamClosed) break // Выходим из внутреннего цикла для перезапуска su
+                        if (streamClosed) break
 
-                        if (rawResult.isNotEmpty()) {
-                            val isClosed = rawResult.contains("*")
+                        val raw = sb.toString()
+                        if (raw.isNotEmpty()) {
+                            val isClosed = raw.contains("*")
                             if (isClosed != lastCoverClosedState) {
                                 lastCoverClosedState = isClosed
                                 if (isClosed) {
@@ -139,15 +143,38 @@ class SViewService : Service() {
                 } catch (e: Exception) {
                     e.printStackTrace()
                 } finally {
-                    try { suProcess?.destroy() } catch (_: Exception) {}
+                    if (activeSuProcess === suProcess) {
+                        activeSuProcess = null
+                    }
+                    try {
+                        suProcess?.destroy()
+                    } catch (_: Exception) {
+                    }
                 }
 
-                // Если поток прервался, Но сервис работает, То ждём и перезапускаем поток.
                 if (isMonitoring) {
-                    try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+                    try {
+                        Thread.sleep(2000)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
                 }
             }
         }.apply { start() }
+    }
+
+    private fun stopHallSensorMonitor() {
+        isMonitoring = false
+        lastCoverClosedState = null
+
+        sensorThread?.interrupt()
+        sensorThread = null
+
+        try {
+            activeSuProcess?.destroy()
+        } catch (_: Exception) {
+        }
+        activeSuProcess = null
     }
 
     private class HeadsUpController {
@@ -293,6 +320,8 @@ class SViewService : Service() {
         var isOffhook: Boolean = false
         var callStartTime: Long = 0L // <-- Запоминаем время начала беседы
         var onCallStateChanged: (() -> Unit)? = null
+
+        const val ACTION_RELOAD_HALL_SENSOR = "com.sviewoverlay.s5.ACTION_RELOAD_HALL_SENSOR"
     }
 
 

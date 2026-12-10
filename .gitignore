@@ -16,3 +16,4 @@ local.properties
 keystore.properties
 dist/
 *.apk
+/debug.keystore

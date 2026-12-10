@@ -18,7 +18,7 @@
     <string name="minus" translatable="false">-</string>
     <string name="sview_unknown_number">Unknown Number</string>
     <string name="sview_incoming_call">Incoming call</string>
-    <string name="sview_fonts_title">Fonts and Colors</string>
+    <string name="sview_fonts_title">Fonts</string>
     <string name="sview_other_title">Other</string>
     <string name="sview_add_custom_font">Add font (ttf,otf)</string>
     <string name="sview_charging">Charging</string>
@@ -29,5 +29,19 @@
     <string name="sview_stop">Stop</string>
     <string name="sview_pulse_app_missing">OpenHealth app not installed.</string>
     <string name="sview_steps_format">%1$d</string>
+    <string name="sview_restart_service">Restart SViewOverlay</string>
+    <string name="sview_menu">SViewOverlay Settings</string>
+    <string name="menu_getevent_get">Getting getevent path…</string>
+    <string name="menu_getevent_no_paths">getevent path not founded!</string>
+    <string name="menu_hall">Hall Sensor</string>
+    <string name="menu_save">Save</string>
+    <string name="menu_cancel">Cancel</string>
+    <string name="menu_update">Update</string>
+    <string name="weather_city">City</string>
+    <string name="weather_lat">Latitude</string>
+    <string name="weather_lon">Longitude</string>
+    <string name="weather_set_manual">Set coordinates</string>
+    <string name="weather_format">Temperature format</string>
+    <string name="weather_settings">Weather Settings</string>
 
 </resources>

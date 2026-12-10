@@ -15,6 +15,17 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    sourceSets {
+        getByName("main") {
+            res.srcDirs(
+                "src/main/res",
+                "src/main/res-weather",
+                "src/main/res-wallpapers",
+                "src/main/res-media",
+                "src/main/res-call"
+            )
+        }
+    }
     lint {
         disable += "ExpiredTargetSdkVersion"
     }

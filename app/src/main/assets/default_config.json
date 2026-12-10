@@ -5,5 +5,13 @@
   "clock_size_sp": 76,
   "font_key": "sans-serif-light",
   "text_color": "#FFFFFFFF",
-  "wallpaper_key": "wall_1"
+  "wallpaper_key": "wall_1",
+  "weather_city_name": "",
+  "weather_lat": 55.7558,
+  "weather_lon": 37.6173,
+  "weather_use_manual_coords": false,
+  "weather_temp_unit": "C",
+  "cached_weather_temp": "",
+  "cached_weather_code": -1,
+  "cached_weather_updated_at": 0
 }
