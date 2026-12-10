@@ -418,6 +418,7 @@ class MainActivity : Activity() {
                     weatherTempUnit = if (fahrenheitSwitch.isChecked) "F" else "C"
                 }
                 updated.save(this)
+                WeatherRepository.refreshWeather(this, force = true) {}
             }
             .setNegativeButton(getString(R.string.menu_cancel), null)
             .setOnDismissListener {

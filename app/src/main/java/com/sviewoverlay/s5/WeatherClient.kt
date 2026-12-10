@@ -8,9 +8,13 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 object WeatherClient {
     private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     data class GeoResult(
         val name: String,
@@ -20,24 +24,27 @@ object WeatherClient {
 
     data class WeatherResult(
         val tempLabel: String,
-        val weatherCode: Int
+        val weatherCode: Int,
+        val sunriseMillis: Long = 0L,
+        val sunsetMillis: Long = 0L
     )
 
     private fun getJson(urlString: String): JSONObject? {
-        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 8000
-            readTimeout = 8000
-            setRequestProperty("User-Agent", "SViewOverlay/1.0")
-        }
+        var conn: HttpURLConnection? = null
         return try {
+            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6000
+                readTimeout = 6000
+                setRequestProperty("User-Agent", "SViewOverlay/1.0")
+            }
             if (conn.responseCode !in 200..299) return null
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             JSONObject(body)
         } catch (_: Exception) {
             null
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 
@@ -62,10 +69,24 @@ object WeatherClient {
                 null
             }
 
-            Handler(Looper.getMainLooper()).post {
-                onResult(parsed)
+            mainHandler.post { onResult(parsed) }
+        }
+    }
+
+    private fun parseIsoLocalMillis(isoString: String): Long {
+        if (isoString.isBlank()) return 0L
+        val patterns = listOf("yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss")
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getDefault()
+                }
+                val date = sdf.parse(isoString)
+                if (date != null) return date.time
+            } catch (_: Exception) {
             }
         }
+        return 0L
     }
 
     fun fetchCurrentWeather(
@@ -76,9 +97,16 @@ object WeatherClient {
     ) {
         executor.execute {
             val unitParam = if (unit.equals("F", ignoreCase = true)) "&temperature_unit=fahrenheit" else ""
-            val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current_weather=true$unitParam"
+            val url =
+                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current_weather=true&daily=sunrise,sunset&timezone=auto$unitParam"
             val json = getJson(url)
             val current = json?.optJSONObject("current_weather")
+            val daily = json?.optJSONObject("daily")
+
+            val sunrises = daily?.optJSONArray("sunrise")
+            val sunsets = daily?.optJSONArray("sunset")
+            val sunriseMillis = parseIsoLocalMillis(sunrises?.optString(0).orEmpty())
+            val sunsetMillis = parseIsoLocalMillis(sunsets?.optString(0).orEmpty())
 
             val result = if (current != null && current.has("temperature")) {
                 val rawTemp = current.getDouble("temperature").roundToInt()
@@ -92,9 +120,7 @@ object WeatherClient {
                 null
             }
 
-            Handler(Looper.getMainLooper()).post {
-                onResult(result)
-            }
+            mainHandler.post { onResult(result) }
         }
     }
 }

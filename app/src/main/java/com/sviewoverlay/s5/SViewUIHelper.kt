@@ -48,6 +48,16 @@ object SViewUIHelper {
         val viewFlipper = rootView.findViewById<ViewFlipper>(R.id.sview_view_flipper)
         val density = context.resources.displayMetrics.density
 
+        var weatherView = rootView.findViewById<TextView>(R.id.sview_weather_text)
+        bindWeatherWidget(context, rootView) { boundText ->
+            if (boundText != null) {
+                weatherView = boundText
+            }
+            weatherView?.let { tv ->
+                applyFont(context, config.fontKey, tv)
+            }
+        }
+
         val batteryFillView = rootView.findViewById<ImageView>(R.id.sview_battery_fill)
         val batteryClipDrawable = android.graphics.drawable.ClipDrawable(
             Color.WHITE.toDrawable(),
@@ -758,7 +768,7 @@ object SViewUIHelper {
 
 
         // Применение шрифта.
-        applyFont(context, config.fontKey, clockView, dateView, batteryView, stepsTextView)
+        applyFont(context, config.fontKey, clockView, dateView, batteryView, stepsTextView, weatherView)
 
         val fontsListContainer = rootView.findViewById<LinearLayout>(R.id.fonts_list_container)
 
@@ -819,11 +829,14 @@ object SViewUIHelper {
                     setOnClickListener {
                         config.fontKey = key
                         config.save(context)
-                        if (stepsTextView != null) {
-                            applyFont(context, key, clockView, dateView, batteryView, stepsTextView)
-                        } else {
-                            applyFont(context, key, clockView, dateView, batteryView)
-                        }
+                        val targets = listOfNotNull(
+                            clockView,
+                            dateView,
+                            batteryView,
+                            stepsTextView,
+                            weatherView
+                        ).toTypedArray()
+                        applyFont(context, key, *targets)
                         renderFontsList()
                     }
                 }
@@ -883,6 +896,67 @@ object SViewUIHelper {
         val photo: android.graphics.Bitmap?
     )
 
+    private fun resolveIsDaytime(
+        sunriseMillis: Long,
+        sunsetMillis: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (sunriseMillis > 0L && sunsetMillis > sunriseMillis) {
+            return nowMillis in sunriseMillis until sunsetMillis
+        }
+        val hour = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+            .get(java.util.Calendar.HOUR_OF_DAY)
+        return hour in 7 until 20
+    }
+    private fun resolveWeatherIcon(weatherCode: Int, isDay: Boolean = true): Int {
+        return when (weatherCode) {
+            0, 1 -> if (isDay) R.drawable.weather_icon_s_01 else R.drawable.weather_icon_s_18
+            2 -> if (isDay) R.drawable.weather_icon_s_02 else R.drawable.weather_icon_s_19
+            3 -> R.drawable.weather_icon_s_03
+            45, 48 -> if (isDay) R.drawable.weather_icon_s_05 else R.drawable.weather_icon_s_17
+            51, 53, 55, 61, 63, 65 -> if (isDay) R.drawable.weather_icon_s_04 else R.drawable.weather_icon_s_21
+            56, 57, 66, 67 -> R.drawable.weather_icon_s_13
+            71, 73, 75, 77 -> R.drawable.weather_icon_s_12
+            80, 81, 82 -> if (isDay) R.drawable.weather_icon_s_06 else R.drawable.weather_icon_s_21
+            85, 86 -> if (isDay) R.drawable.weather_icon_s_11 else R.drawable.weather_icon_s_20
+            95 -> if (isDay) R.drawable.weather_icon_s_08 else R.drawable.weather_icon_s_22
+            96, 99 -> R.drawable.weather_icon_s_10
+            else -> R.drawable.weather_icon_s_03
+        }
+    }
+
+    private fun bindWeatherWidget(
+        context: Context,
+        rootView: View,
+        onTextViewReady: (TextView?) -> Unit
+    ) {
+        val weatherText = rootView.findViewById<TextView>(R.id.sview_weather_text)
+        val weatherIcon = rootView.findViewById<ImageView>(R.id.sview_weather_icon)
+        onTextViewReady(weatherText)
+
+        fun render(
+            tempText: String,
+            weatherCode: Int,
+            sunriseMillis: Long = 0L,
+            sunsetMillis: Long = 0L
+        ) {
+            weatherText?.text = tempText
+            val isDay = resolveIsDaytime(sunriseMillis, sunsetMillis)
+            weatherIcon?.setImageResource(resolveWeatherIcon(weatherCode, isDay))
+        }
+
+        // Вывод последних прогнозов, Бывавших в кэше.
+        WeatherRepository.getCachedWeather(context)?.let { cached ->
+            render(cached.tempText, cached.weatherCode)
+        }
+
+        // Обновляем по интервалу.
+        WeatherRepository.refreshWeather(context, force = false) { latest ->
+            if (latest != null) {
+                render(latest.tempText, latest.weatherCode)
+            }
+        }
+    }
     private fun getContactInfo(context: Context, phoneNumber: String): ContactInfo {
         if (phoneNumber.isEmpty()) return ContactInfo("", null)
         try {
