@@ -40,5 +40,6 @@
 
     <string name="weather_format">Формат температуры</string>
     <string name="weather_settings">Настройка погоды</string>
+    <string name="weather_updated_toast">Погода обновлена: %1$s</string>
 
 </resources>

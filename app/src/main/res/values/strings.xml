@@ -43,5 +43,6 @@
     <string name="weather_set_manual">Set coordinates</string>
     <string name="weather_format">Temperature format</string>
     <string name="weather_settings">Weather Settings</string>
+    <string name="weather_updated_toast">Weather updated: %1$s</string>
 
 </resources>

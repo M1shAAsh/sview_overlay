@@ -61,15 +61,19 @@ object WeatherRepository {
             ) { result ->
                 repoExecutor.execute {
                     if (result != null) {
+                        val formattedTemp = formatTempWithUnit(
+                            rawLabel = result.tempLabel,
+                            unit = config.weatherTempUnit
+                        )
                         val latestConfig = SViewConfig.load(appContext).apply {
-                            cachedWeatherTemp = result.tempLabel
+                            cachedWeatherTemp = formattedTemp
                             cachedWeatherCode = result.weatherCode
                             cachedWeatherUpdatedAt = now
                         }
                         latestConfig.save(appContext)
 
                         val fresh = CachedWeather(
-                            tempText = result.tempLabel,
+                            tempText = formattedTemp,
                             weatherCode = result.weatherCode,
                             updatedAt = now,
                             fromCache = false
@@ -91,5 +95,15 @@ object WeatherRepository {
                 }
             }
         }
+    }
+
+    private fun formatTempWithUnit(rawLabel: String, unit: String): String {
+        val clean = rawLabel.trim()
+        if (clean.isEmpty()) return clean
+        val suffix = if (unit.equals("F", ignoreCase = true)) "F" else "C"
+        if (clean.endsWith("°C", ignoreCase = true) || clean.endsWith("°F", ignoreCase = true)) {
+            return clean.dropLast(1) + suffix
+        }
+        return if (clean.endsWith("°")) "$clean$suffix" else "$clean°$suffix"
     }
 }

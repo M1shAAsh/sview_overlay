@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.graphics.toColorInt
 import java.io.File
 import java.io.FileOutputStream
@@ -388,6 +389,7 @@ class MainActivity : Activity() {
                             suggestionAdapter.addAll(found)
                             suggestionAdapter.notifyDataSetChanged()
                             if (found.isNotEmpty() && cityInput.windowToken != null) {
+                                cityInput.dropDownWidth = cityInput.width
                                 cityInput.showDropDown()
                             }
                         }
@@ -418,7 +420,15 @@ class MainActivity : Activity() {
                     weatherTempUnit = if (fahrenheitSwitch.isChecked) "F" else "C"
                 }
                 updated.save(this)
-                WeatherRepository.refreshWeather(this, force = true) {}
+                WeatherRepository.refreshWeather(this, force = true) { latest ->
+                    if (latest != null) {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.weather_updated_toast, latest.tempText),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
             .setNegativeButton(getString(R.string.menu_cancel), null)
             .setOnDismissListener {
