@@ -212,7 +212,7 @@ object SViewUIHelper {
                 return
             }
 
-            for (item in list) {
+            list.forEach { item ->
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundColor("#66000000".toColorInt())
@@ -286,7 +286,10 @@ object SViewUIHelper {
                 }
             } catch (e: Exception) {
                 if (cmd == "START") {
-                    pulseStatusView?.text = "Ошибка запуска службы: ${e.javaClass.simpleName}"
+                    pulseStatusView?.text = context.getString(
+                        R.string.sview_pulse_error, // добавить в strings.xml
+                        e.javaClass.simpleName
+                    )
                 }
             }
         }
@@ -440,9 +443,9 @@ object SViewUIHelper {
 
                 // 3. Обновляем текстовую подпись
                 batteryView.text = if (isCharging) {
-                    "$pct% • ${context.getString(R.string.sview_charging)}"
+                    context.getString(R.string.sview_battery_charging, pct, context.getString(R.string.sview_charging))
                 } else {
-                    "$pct%"
+                    context.getString(R.string.sview_battery_percent, pct)
                 }
             }
         }
@@ -558,7 +561,7 @@ object SViewUIHelper {
                     }
                 }
             } else {
-                musicTitleView?.text = "Music"
+                musicTitleView?.text = context.getString(R.string.sview_unknown_audio)
                 btnMusicPlayPause?.setImageResource(
                     if (isSystemMusicPlaying) R.drawable.music_control_btn_pause_normal else R.drawable.music_control_btn_play_normal
                 )
@@ -901,7 +904,7 @@ object SViewUIHelper {
         sunsetMillis: Long,
         nowMillis: Long = System.currentTimeMillis()
     ): Boolean {
-        if (sunriseMillis > 0L && sunsetMillis > sunriseMillis) {
+        if (sunriseMillis in 1..<sunsetMillis) {
             return nowMillis in sunriseMillis until sunsetMillis
         }
         val hour = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -947,13 +950,12 @@ object SViewUIHelper {
 
         // Вывод последних прогнозов, Бывавших в кэше.
         WeatherRepository.getCachedWeather(context)?.let { cached ->
-            render(cached.tempText, cached.weatherCode)
+            render(cached.tempText, cached.weatherCode, cached.sunriseMillis, cached.sunsetMillis)
         }
 
-        // Обновляем по интервалу.
         WeatherRepository.refreshWeather(context, force = false) { latest ->
             if (latest != null) {
-                render(latest.tempText, latest.weatherCode)
+                render(latest.tempText, latest.weatherCode, latest.sunriseMillis, latest.sunsetMillis)
             }
         }
     }

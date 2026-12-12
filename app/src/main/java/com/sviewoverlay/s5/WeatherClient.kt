@@ -5,7 +5,6 @@ import android.os.Looper
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 import java.text.SimpleDateFormat
@@ -15,12 +14,6 @@ import java.util.TimeZone
 object WeatherClient {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-
-    data class GeoResult(
-        val name: String,
-        val lat: Double,
-        val lon: Double
-    )
 
     data class WeatherResult(
         val tempLabel: String,
@@ -45,31 +38,6 @@ object WeatherClient {
             null
         } finally {
             conn?.disconnect()
-        }
-    }
-
-    fun searchCity(query: String, onResult: (GeoResult?) -> Unit) {
-        executor.execute {
-            val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-            val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&format=json"
-            val json = getJson(url)
-            val results = json?.optJSONArray("results")
-            val first = if (results != null && results.length() > 0) results.optJSONObject(0) else null
-
-            val parsed = if (first != null && first.has("latitude") && first.has("longitude")) {
-                val cityTitle = first.optString("name").ifBlank { query.trim() }
-                val country = first.optString("country_code")
-                val label = if (country.isNotBlank()) "$cityTitle ($country)" else cityTitle
-                GeoResult(
-                    name = label,
-                    lat = first.getDouble("latitude"),
-                    lon = first.getDouble("longitude")
-                )
-            } else {
-                null
-            }
-
-            mainHandler.post { onResult(parsed) }
         }
     }
 
@@ -114,7 +82,9 @@ object WeatherClient {
                 val sign = if (rawTemp > 0) "+" else ""
                 WeatherResult(
                     tempLabel = "$sign$rawTemp°",
-                    weatherCode = code
+                    weatherCode = code,
+                    sunriseMillis = sunriseMillis,
+                    sunsetMillis = sunsetMillis
                 )
             } else {
                 null

@@ -112,7 +112,7 @@ class MainActivity : Activity() {
         var paths = emptyList<String>()
         var selectedIndex = -1
 
-        val adapter = android.widget.ArrayAdapter<String>(
+        val adapter = android.widget.ArrayAdapter(
             this,
             android.R.layout.simple_list_item_single_choice,
             mutableListOf(getString(R.string.menu_getevent_get))
@@ -344,12 +344,13 @@ class MainActivity : Activity() {
         }
 
         @Suppress("UseSwitchCompatOrMaterialCode")
-        val fahrenheitSwitch = android.widget.Switch(this).apply {
+        val temperatureSwitch = android.widget.Switch(this).apply {
             val isFahrenheit = config.weatherTempUnit.equals("F", ignoreCase = true)
             isChecked = isFahrenheit
-            text = "${getString(R.string.weather_format)} (${if (isFahrenheit) "°F" else "°C"})"
+            val label = getString(R.string.weather_format_label)
+            text = getString(R.string.weather_format, label, if (isFahrenheit) "°F" else "°C")
             setOnCheckedChangeListener { _, checked ->
-                text = "${getString(R.string.weather_format)} (${if (checked) "°F" else "°C"})"
+                text = getString(R.string.weather_format, label, if (checked) "°F" else "°C")
             }
         }
 
@@ -404,7 +405,7 @@ class MainActivity : Activity() {
         container.addView(manualCoordsBox)
         container.addView(latInput)
         container.addView(lonInput)
-        container.addView(fahrenheitSwitch)
+        container.addView(temperatureSwitch)
 
         android.app.AlertDialog.Builder(this)
             .setTitle(getString(R.string.weather_settings))
@@ -417,7 +418,7 @@ class MainActivity : Activity() {
                     weatherUseManualCords = manualCoordsBox.isChecked
                     weatherLat = lat
                     weatherLon = lon
-                    weatherTempUnit = if (fahrenheitSwitch.isChecked) "F" else "C"
+                    weatherTempUnit = if (temperatureSwitch.isChecked) "F" else "C"
                 }
                 updated.save(this)
                 WeatherRepository.refreshWeather(this, force = true) { latest ->

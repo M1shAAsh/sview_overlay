@@ -100,7 +100,7 @@
                 android:layout_height="1dp"
                 android:background="#26FFFFFF" />
 
-            <!-- Пункт 2: Шрифты и цвет текста -->
+            <!-- Пункт 3: Измерение пульса (только с OpenHealth!) -->
             <LinearLayout
                 android:id="@+id/menu_item_pulse"
                 android:layout_width="match_parent"

@@ -193,7 +193,7 @@ class SViewService : Service() {
                     // Читаем текущее значение до изменения
                     val current = runSuRead("settings get global heads_up_notifications_enabled")
                     if (current != "0") {
-                        previousValue = if (current == "1" || current == "0") current else "1"
+                        previousValue = if (current == "1") "1" else "1"
                         if (runSuWrite("settings put global heads_up_notifications_enabled 0")) {
                             isSuppressedByUs = true
                         }

@@ -46,7 +46,6 @@
             />
 
         <LinearLayout
-            android:id="@+id/sview_battery_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -69,7 +68,6 @@
                     android:importantForAccessibility="no" />
 
                 <ImageView
-                    android:id="@+id/sview_battery_icon"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
@@ -94,13 +92,10 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:layout_marginTop="4dp"
-            android:elevation="8dp">
+            android:layout_marginTop="4dp">
             <LinearLayout
-                android:id="@+id/sview_weather_block"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="14dp"
@@ -127,7 +122,8 @@
                     android:shadowColor="#CC000000"
                     android:shadowDx="0"
                     android:shadowDy="2"
-                    android:shadowRadius="4"/>
+                    android:shadowRadius="4"
+                    tools:ignore="HardcodedText" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -140,8 +136,8 @@
                 android:layout_width="28dp"
                 android:layout_height="28dp"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_tw_circle_btn"
-                android:padding="4dp"
+                android:importantForAccessibility="no"
+                android:padding="2dp"
                 android:src="@drawable/step"/>
             <TextView
                 android:id="@+id/sview_steps_text"
@@ -153,7 +149,8 @@
                 android:shadowColor="#CC000000"
                 android:shadowDx="0"
                 android:shadowDy="1"
-                android:shadowRadius="2" />
+                android:shadowRadius="2"
+                tools:ignore="HardcodedText" />
             </LinearLayout>
 
         </LinearLayout>
@@ -165,11 +162,10 @@
         android:layout_height="58dp"
         android:layout_alignParentEnd="true"
         android:layout_alignParentBottom="true"
+        android:contentDescription="@string/sview_settings_title"
         android:background="@drawable/bg_tw_circle_btn"
         android:clickable="true"
         android:focusable="true"
-        android:gravity="center"
-        android:importantForAccessibility="no"
         android:padding="8dp"
         android:src="@drawable/ic_notify_quicksettings_normal" />
 
@@ -179,10 +175,11 @@
         android:layout_height="58dp"
         android:layout_alignParentBottom="true"
         android:layout_marginEnd="12dp"
+        android:contentDescription="@string/sview_other_title"
         android:background="@drawable/bg_tw_circle_btn"
         android:clickable="true"
         android:focusable="true"
-        android:importantForAccessibility="no" android:padding="8dp"
+        android:padding="8dp"
         android:scaleType="fitCenter"
         android:src="@drawable/sview_more_hori" />
 

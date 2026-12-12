@@ -22,7 +22,9 @@ data class SViewConfig(
     var weatherTempUnit: String = "C",
     var cachedWeatherTemp: String = "",
     var cachedWeatherCode: Int = -1,
-    var cachedWeatherUpdatedAt: Long = 0L
+    var cachedWeatherUpdatedAt: Long = 0L,
+    var cachedSunriseMillis: Long = 0L,
+    var cachedSunsetMillis: Long = 0L
 ) {
     companion object {
         private const val USER_FILE_NAME = "config.json"
@@ -90,7 +92,9 @@ data class SViewConfig(
                 weatherTempUnit = json.optString("weather_temp_unit", "C"),
                 cachedWeatherTemp = json.optString("cached_weather_temp", ""),
                 cachedWeatherCode = json.optInt("cached_weather_code", -1),
-                cachedWeatherUpdatedAt = json.optLong("cached_weather_updated_at", 0L)
+                cachedWeatherUpdatedAt = json.optLong("cached_weather_updated_at", 0L),
+                cachedSunriseMillis = json.optLong("cached_sunrise_millis", 0L),
+                cachedSunsetMillis = json.optLong("cached_sunset_millis", 0L)
             )
         }
     }
@@ -115,6 +119,8 @@ data class SViewConfig(
             put("cached_weather_temp", cachedWeatherTemp)
             put("cached_weather_code", cachedWeatherCode)
             put("cached_weather_updated_at", cachedWeatherUpdatedAt)
+            put("cached_sunrise_millis", cachedSunriseMillis)
+            put("cached_sunset_millis", cachedSunsetMillis)
         }
         val userFile = File(getConfigDir(context), USER_FILE_NAME)
         userFile.writeText(json.toString(4))

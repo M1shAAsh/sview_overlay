@@ -14,6 +14,8 @@ object WeatherRepository {
     data class CachedWeather(
         val tempText: String,
         val weatherCode: Int,
+        val sunriseMillis: Long = 0L,
+        val sunsetMillis: Long = 0L,
         val updatedAt: Long,
         val fromCache: Boolean
     )
@@ -26,6 +28,8 @@ object WeatherRepository {
         return CachedWeather(
             tempText = config.cachedWeatherTemp,
             weatherCode = config.cachedWeatherCode,
+            sunriseMillis = config.cachedSunriseMillis,
+            sunsetMillis = config.cachedSunsetMillis,
             updatedAt = config.cachedWeatherUpdatedAt,
             fromCache = true
         )
@@ -68,6 +72,8 @@ object WeatherRepository {
                         val latestConfig = SViewConfig.load(appContext).apply {
                             cachedWeatherTemp = formattedTemp
                             cachedWeatherCode = result.weatherCode
+                            cachedSunriseMillis = result.sunriseMillis
+                            cachedSunsetMillis = result.sunsetMillis
                             cachedWeatherUpdatedAt = now
                         }
                         latestConfig.save(appContext)
@@ -75,6 +81,8 @@ object WeatherRepository {
                         val fresh = CachedWeather(
                             tempText = formattedTemp,
                             weatherCode = result.weatherCode,
+                            sunriseMillis = result.sunriseMillis,
+                            sunsetMillis = result.sunsetMillis,
                             updatedAt = now,
                             fromCache = false
                         )
@@ -84,6 +92,8 @@ object WeatherRepository {
                             CachedWeather(
                                 tempText = config.cachedWeatherTemp,
                                 weatherCode = config.cachedWeatherCode,
+                                sunriseMillis = config.cachedSunriseMillis,
+                                sunsetMillis = config.cachedSunsetMillis,
                                 updatedAt = config.cachedWeatherUpdatedAt,
                                 fromCache = true
                             )

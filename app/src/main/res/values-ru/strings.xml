@@ -17,8 +17,8 @@
     <string name="sview_fonts_title">Шрифты</string>
     <string name="sview_other_title">Другое</string>
     <string name="sview_add_custom_font">Добавить шрифт (ttf,otf)</string>
-    <string name="sview_charging">Зарядка</string>
-    <string name="audio_playing">Играет аудио</string>
+    <string name="sview_battery_charging">%1$d%% • %2$s</string>
+    <string name="sview_battery_percent">%1$d%%</string>
     <string name="sview_pulse_title">Измерение пульса</string>
     <string name="sview_pulse_idle">Нажмите на \"Измерить\", И положите палец на датчик.</string>
     <string name="sview_pulse_start">Измерить</string>
@@ -38,8 +38,12 @@
     <string name="weather_lon">Долгота</string>
     <string name="weather_set_manual">Выставить координаты</string>
 
-    <string name="weather_format">Формат температуры</string>
+    <string name="weather_format">%1$s (%2$s)</string>
     <string name="weather_settings">Настройка погоды</string>
     <string name="weather_updated_toast">Погода обновлена: %1$s</string>
+    <string name="sview_unknown_audio">Музыка</string>
+    <string name="sview_pulse_error">Ошибка запуска сервиса: %1$s</string>
+    <string name="sview_charging">Зарядка</string>
+    <string name="weather_format_label">Формат температуры</string>
 
 </resources>

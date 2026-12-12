@@ -21,8 +21,8 @@
     <string name="sview_fonts_title">Fonts</string>
     <string name="sview_other_title">Other</string>
     <string name="sview_add_custom_font">Add font (ttf,otf)</string>
-    <string name="sview_charging">Charging</string>
-    <string name="audio_playing">Audio Playing</string>
+    <string name="sview_battery_charging">%1$d%% • %2$s</string>
+    <string name="sview_battery_percent">%1$d%%</string>
     <string name="sview_pulse_title">Pulse Measure</string>
     <string name="sview_pulse_idle">Tap \"Measure\" and place finger on sensor.</string>
     <string name="sview_pulse_start">Measure</string>
@@ -41,8 +41,12 @@
     <string name="weather_lat">Latitude</string>
     <string name="weather_lon">Longitude</string>
     <string name="weather_set_manual">Set coordinates</string>
-    <string name="weather_format">Temperature format</string>
+    <string name="weather_format">%1$s (%2$s)</string>
     <string name="weather_settings">Weather Settings</string>
     <string name="weather_updated_toast">Weather updated: %1$s</string>
+    <string name="sview_unknown_audio">Music</string>
+    <string name="sview_pulse_error">Error when starting service: %1$s</string>
+    <string name="sview_charging">Charging</string>
+    <string name="weather_format_label">Temperature format</string>
 
 </resources>
