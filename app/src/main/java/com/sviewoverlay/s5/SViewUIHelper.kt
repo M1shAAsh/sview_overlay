@@ -93,7 +93,7 @@ object SViewUIHelper {
         editOffsetX.setText(config.marginStartDp.toString())
         editOffsetY.setText(config.marginTopDp.toString())
 
-        // Настройка кнопок "-" И "+".
+        // Назначение кнопок "-" И "+".
         fun bindStepButtons(
             minusId: Int,
             plusId: Int,
@@ -115,7 +115,7 @@ object SViewUIHelper {
         bindStepButtons(R.id.btn_x_minus, R.id.btn_x_plus, editOffsetX)
         bindStepButtons(R.id.btn_y_minus, R.id.btn_y_plus, editOffsetY)
 
-        // Кнопка "Применить", Записывает значения в JSON.
+        // Кнопка "Применить", записывает значения в JSON.
         rootView.findViewById<View>(R.id.btn_apply_geometry).setOnClickListener {
             config.widthDp = editWidth.text.toString().toIntOrNull() ?: 350
             config.heightDp = editHeight.text.toString().toIntOrNull() ?: 315
@@ -691,7 +691,7 @@ object SViewUIHelper {
                 }
                 viewFlipper.displayedChild = 5
             } else {
-                // Сбрасываем кэш и останавливаем таймер при завершения звонка.
+                // Сбрасываем кэш и останавливаем таймер при завершении звонка.
                 cachedCallerNumber = ""
                 cachedContactInfo = null
                 callTimerView.stop()

@@ -51,6 +51,8 @@ object WeatherRepository {
                 val cached = CachedWeather(
                     tempText = config.cachedWeatherTemp,
                     weatherCode = config.cachedWeatherCode,
+                    sunriseMillis = config.cachedSunriseMillis,
+                    sunsetMillis = config.cachedSunsetMillis,
                     updatedAt = config.cachedWeatherUpdatedAt,
                     fromCache = true
                 )

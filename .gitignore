@@ -17,3 +17,7 @@ keystore.properties
 dist/
 *.apk
 /debug.keystore
+/index.html
+/.idea/inspectionProfiles/Project_Default.xml
+/script.js
+/styles.css
