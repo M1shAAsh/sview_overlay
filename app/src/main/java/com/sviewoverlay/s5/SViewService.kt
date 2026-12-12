@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import java.io.BufferedReader
 import java.io.DataOutputStream
 import java.io.InputStreamReader
+import java.util.concurrent.Executors
 
 class SViewService : Service() {
 
@@ -30,8 +31,9 @@ class SViewService : Service() {
     // Переменные для опроса датчика Холла
     @Volatile
     private var isMonitoring = false
-    private var sensorThread: Thread? = null
     private var lastCoverClosedState: Boolean? = null
+    private var sensorThread: Thread? = null
+    private var activeSuProcess: Process? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -56,129 +58,198 @@ class SViewService : Service() {
                     SViewUIHelper.applyWallpaper(this, wallpaperImage, "custom")
                 }
             }
+            "ACTION_RELOAD_HALL_SENSOR" -> {
+                reloadHallSensorMonitor()
+                return START_STICKY
+            }
         }
         return START_STICKY
     }
 
+    private fun resolveConfiguredEventPath(): String {
+        val config = SViewConfig.load(this)
+        val configured = config.hallEventPath
+        val cleaned = configured.trim()
+        return if (cleaned.startsWith("/dev/input/")) cleaned else "/dev/input/event14"
+    }
+
+    fun reloadHallSensorMonitor() {
+        stopHallSensorMonitor()
+        startHallSensorMonitor()
+    }
     private fun startHallSensorMonitor() {
         if (isMonitoring) return
         isMonitoring = true
 
         sensorThread = Thread {
-            try {
-                // Запускаем сессию SU.
-                val suProcess = Runtime.getRuntime().exec("su")
-                val os = DataOutputStream(suProcess.outputStream)
-                val reader = BufferedReader(InputStreamReader(suProcess.inputStream))
+            while (isMonitoring) {
+                val eventPath = resolveConfiguredEventPath()
+                var suProcess: Process? = null
+                try {
+                    suProcess = Runtime.getRuntime().exec("su")
+                    activeSuProcess = suProcess
+                    val os = DataOutputStream(suProcess.outputStream)
+                    val reader = BufferedReader(InputStreamReader(suProcess.inputStream))
 
-                // Переводим SELinux в Permissive.
-                os.writeBytes("setenforce 0\n")
-                os.flush()
-
-                // Поиск SW_LID.
-                os.writeBytes("grep -l 'SW  (0005):' /sys/class/input/event*/device/capabilities/sw 2>/dev/null | head -n 1\n")
-                os.writeBytes("echo '---DEV_END---'\n")
-                os.flush()
-
-                var devLine: String?
-                var foundEventPath = "/dev/input/event13" // Резервный путь к сенсору.
-                while (reader.readLine().also { devLine = it } != null) {
-                    if (devLine == "---DEV_END---") break
-                    val clean = devLine?.trim() ?: ""
-                    if (clean.contains("event")) {
-                        // Извлекаем путь сенсора.
-                        val eventName = clean.substringAfter("/sys/class/input/").substringBefore("/")
-                        if (eventName.startsWith("event")) {
-                            foundEventPath = "/dev/input/$eventName"
-                        }
-                    }
-                }
-
-                while (isMonitoring) {
-                    os.writeBytes("getevent -p $foundEventPath | grep 'SW  (0005):'\n")
-                    os.writeBytes("echo '---END---'\n")
+                    os.writeBytes("setenforce 0\n")
                     os.flush()
 
-                    var line: String?
-                    var rawResult = ""
-                    while (reader.readLine().also { line = it } != null) {
-                        if (line == "---END---") break
-                        rawResult += line
-                    }
+                    while (isMonitoring) {
+                        os.writeBytes("getevent -p $eventPath 2>/dev/null | grep '0005'\n")
+                        os.writeBytes("echo '---SW_END---'\n")
+                        os.flush()
 
-                    // Если есть полученное значение, Проверяем статус (event*)
-                    if (rawResult.isNotEmpty()) {
-                        val isClosed = rawResult.contains("*")
-
-                        // Внутри цикла while (isMonitoring) в методе startHallSensorMonitor():
-                        if (isClosed != lastCoverClosedState) {
-                            lastCoverClosedState = isClosed
-                            val stateInt = if (isClosed) 1 else 0
-
-                            // Сообщаем контроллеру дисплея, О повышенной чуствительности.
-                            os.writeBytes("echo 'glove_mode,$stateInt' > /sys/class/sec/tsp/cmd && cat /sys/class/sec/tsp/cmd_result > /dev/null\n")
-                            os.flush()
-
-                            // Теперь сообщаем об этом системе, Через API.
-                            try {
-                                android.provider.Settings.System.putInt(
-                                    contentResolver,
-                                    "high_touch_sensitivity",
-                                    stateInt
-                                )
-                            } catch (_: Exception) {
-                                os.writeBytes("settings put system high_touch_sensitivity $stateInt\n")
-                                os.flush()
+                        val sb = StringBuilder()
+                        var line: String?
+                        var streamClosed = false
+                        while (true) {
+                            line = reader.readLine()
+                            if (line == null) {
+                                streamClosed = true
+                                break
                             }
+                            if (line == "---SW_END---") break
+                            sb.append(line).append('\n')
+                        }
+                        if (streamClosed) break
 
-                            if (isClosed) {
-                                mainHandler.post { showOverlay() }
-                            } else {
-                                mainHandler.post { hideOverlay() }
+                        val raw = sb.toString()
+                        if (raw.isNotEmpty()) {
+                            val isClosed = raw.contains("*")
+                            if (isClosed != lastCoverClosedState) {
+                                lastCoverClosedState = isClosed
+                                if (isClosed) {
+                                    os.writeBytes("echo 'glove_mode,1' > /sys/class/sec/tsp/cmd && cat /sys/class/sec/tsp/cmd_result > /dev/null\n")
+                                    os.writeBytes("settings put system high_touch_sensitivity 1\n")
+                                    os.flush()
+                                    mainHandler.post { showOverlay() }
+                                } else {
+                                    os.writeBytes("echo 'glove_mode,0' > /sys/class/sec/tsp/cmd && cat /sys/class/sec/tsp/cmd_result > /dev/null\n")
+                                    os.writeBytes("settings put system high_touch_sensitivity 0\n")
+                                    os.flush()
+                                    mainHandler.post { hideOverlay() }
+                                }
                             }
                         }
+                        Thread.sleep(200)
                     }
 
-                    // Пауза для отдыха процессора.
-                    Thread.sleep(200)
+                    os.writeBytes("exit\n")
+                    os.flush()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                } finally {
+                    if (activeSuProcess === suProcess) {
+                        activeSuProcess = null
+                    }
+                    try {
+                        suProcess?.destroy()
+                    } catch (_: Exception) {
+                    }
                 }
 
-                os.writeBytes("exit\n")
-                os.flush()
-            } catch (e: Exception) {
-                e.printStackTrace()
+                if (isMonitoring) {
+                    try {
+                        Thread.sleep(2000)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
             }
         }.apply { start() }
     }
 
-    private fun setHeadsUpEnabled(enabled: Boolean) {
-        val value = if (enabled) 1 else 0
+    private fun stopHallSensorMonitor() {
+        isMonitoring = false
+        lastCoverClosedState = null
+
+        sensorThread?.interrupt()
+        sensorThread = null
+
         try {
-            android.provider.Settings.Global.putInt(
-                contentResolver,
-                "heads_up_notifications_enabled",
-                value
-            )
+            activeSuProcess?.destroy()
         } catch (_: Exception) {
-            // Запасной запрет, Если записать настройку не удалось.
-            Thread {
+        }
+        activeSuProcess = null
+    }
+
+    private class HeadsUpController {
+        private val executor = Executors.newSingleThreadExecutor()
+
+        @Volatile
+        private var previousValue: String? = null
+
+        @Volatile
+        private var isSuppressedByUs = false
+
+        fun suppress() {
+            if (isSuppressedByUs) return
+            executor.execute {
                 try {
-                    Runtime.getRuntime().exec(
-                        arrayOf("su", "-c", "settings put global heads_up_notifications_enabled $value")
-                    ).waitFor()
+                    // Читаем текущее значение до изменения
+                    val current = runSuRead("settings get global heads_up_notifications_enabled")
+                    if (current != "0") {
+                        previousValue = if (current == "1") "1" else "1"
+                        if (runSuWrite("settings put global heads_up_notifications_enabled 0")) {
+                            isSuppressedByUs = true
+                        }
+                    }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w("SViewService", "Failed to suppress heads-up", e)
                 }
-            }.start()
+            }
+        }
+
+        fun restore() {
+            if (!isSuppressedByUs) return
+            executor.execute {
+                try {
+                    val target = previousValue ?: "1"
+                    if (runSuWrite("settings put global heads_up_notifications_enabled $target")) {
+                        isSuppressedByUs = false
+                        previousValue = null
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.w("SViewService", "Failed to restore heads-up", e)
+                }
+            }
+        }
+
+        fun shutdown() {
+            // Если сервис останавливается — пробуем вернуть значение синхронно до закрытия executor
+            if (isSuppressedByUs) {
+                try {
+                    val target = previousValue ?: "1"
+                    runSuWrite("settings put global heads_up_notifications_enabled $target")
+                    isSuppressedByUs = false
+                    previousValue = null
+                } catch (_: Exception) {
+                }
+            }
+            executor.shutdown()
+        }
+
+        private fun runSuRead(cmd: String): String? {
+            val process = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+            val exitCode = process.waitFor()
+            return if (exitCode == 0 && output.isNotEmpty() && output != "null") output else null
+        }
+
+        private fun runSuWrite(cmd: String): Boolean {
+            val process = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            val exitCode = process.waitFor()
+            return exitCode == 0
         }
     }
 
+
     @Suppress("DEPRECATION")
     private fun showOverlay() {
-        setHeadsUpEnabled(false) // Не показываем всплывашки при активном Overlay.
+        headsUpController.suppress() // Не показываем всплывающие ока при активном Overlay.
         val keyguardManager = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
 
-        // Если телефон на экране блокировки - Запустить SViewLockService (если закрыт)
+        // Если телефон на экране блокировки - Запустить SViewLockService
         if (keyguardManager.isKeyguardLocked) {
             if (!SViewLockService.isRunning) {
                 val lockIntent = Intent(this, SViewLockService::class.java).apply {
@@ -228,7 +299,7 @@ class SViewService : Service() {
     }
 
     private fun hideOverlay() {
-        setHeadsUpEnabled(true) // Показываем всплывашки, После выхода Overlay.
+        headsUpController.restore() // Показываем всплывашки, После выхода Overlay.
         // Закрытие SViewLockService.
         sendBroadcast(Intent("com.sviewoverlay.s5.CLOSE_LOCK_ACTIVITY").setPackage(packageName))
 
@@ -245,6 +316,8 @@ class SViewService : Service() {
         var isOffhook: Boolean = false
         var callStartTime: Long = 0L // <-- Запоминаем время начала беседы
         var onCallStateChanged: (() -> Unit)? = null
+
+        const val ACTION_RELOAD_HALL_SENSOR = "com.sviewoverlay.s5.ACTION_RELOAD_HALL_SENSOR"
     }
 
 
@@ -339,6 +412,7 @@ class SViewService : Service() {
         unregisterReceiver(callReceiver)
         isMonitoring = false
         sensorThread?.interrupt()
+        headsUpController.shutdown()
         hideOverlay()
     }
 

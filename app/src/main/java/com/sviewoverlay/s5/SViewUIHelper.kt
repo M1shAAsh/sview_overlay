@@ -24,6 +24,7 @@ import androidx.core.net.toUri
 
 object SViewUIHelper {
 
+    private var cachedStepsCount: Int = 0
     val wallpapersMap = linkedMapOf(
         "sview_wallpaper_default_000" to R.drawable.sview_wallpaper_default_000,
         "sview_wallpaper_default_001" to R.drawable.sview_wallpaper_default_001,
@@ -37,6 +38,7 @@ object SViewUIHelper {
         "sview_wallpaper_default_009" to R.drawable.sview_wallpaper_default_009
     )
 
+    @Suppress("DEPRECATION")
     fun setupUI(context: Context, rootView: View, onCloseForPicker: () -> Unit) {
         val config = SViewConfig.load(context)
 
@@ -45,6 +47,16 @@ object SViewUIHelper {
         val dateView = rootView.findViewById<TextClock>(R.id.sview_date)
         val viewFlipper = rootView.findViewById<ViewFlipper>(R.id.sview_view_flipper)
         val density = context.resources.displayMetrics.density
+
+        var weatherView = rootView.findViewById<TextView>(R.id.sview_weather_text)
+        bindWeatherWidget(context, rootView) { boundText ->
+            if (boundText != null) {
+                weatherView = boundText
+            }
+            weatherView?.let { tv ->
+                applyFont(context, config.fontKey, tv)
+            }
+        }
 
         val batteryFillView = rootView.findViewById<ImageView>(R.id.sview_battery_fill)
         val batteryClipDrawable = android.graphics.drawable.ClipDrawable(
@@ -81,7 +93,7 @@ object SViewUIHelper {
         editOffsetX.setText(config.marginStartDp.toString())
         editOffsetY.setText(config.marginTopDp.toString())
 
-        // Настройка кнопок "-" И "+".
+        // Назначение кнопок "-" И "+".
         fun bindStepButtons(
             minusId: Int,
             plusId: Int,
@@ -103,7 +115,7 @@ object SViewUIHelper {
         bindStepButtons(R.id.btn_x_minus, R.id.btn_x_plus, editOffsetX)
         bindStepButtons(R.id.btn_y_minus, R.id.btn_y_plus, editOffsetY)
 
-        // Кнопка "Применить", Записывает значения в JSON.
+        // Кнопка "Применить", записывает значения в JSON.
         rootView.findViewById<View>(R.id.btn_apply_geometry).setOnClickListener {
             config.widthDp = editWidth.text.toString().toIntOrNull() ?: 350
             config.heightDp = editHeight.text.toString().toIntOrNull() ?: 315
@@ -200,7 +212,7 @@ object SViewUIHelper {
                 return
             }
 
-            for (item in list) {
+            list.forEach { item ->
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundColor("#66000000".toColorInt())
@@ -238,6 +250,170 @@ object SViewUIHelper {
             }
         }
 
+        val pulseBpmView = rootView.findViewById<TextView>(R.id.sview_pulse_bpm)
+        val pulseStatusView = rootView.findViewById<TextView>(R.id.sview_pulse_status)
+        val pulseToggleBtn = rootView.findViewById<android.widget.Button>(R.id.btn_pulse_toggle)
+        var isPulseMeasuring = false
+
+        fun isHealthInstalled(pkgName: String): Boolean {
+            return try {
+                context.packageManager.getPackageInfo(pkgName, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun sendPulseCommand(cmd: String) {
+            val targetPkg = "com.openhealth"
+            if (!isHealthInstalled(targetPkg)) {
+                if (cmd == "START") {
+                    pulseStatusView?.text = context.getString(R.string.sview_pulse_app_missing)
+                }
+                return
+            }
+
+            try {
+                val intent = Intent().apply {
+                    setClassName(targetPkg, "$targetPkg.PulseMeasure")
+                    putExtra("cmd", cmd)
+                    addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                if (cmd == "START") {
+                    pulseStatusView?.text = context.getString(
+                        R.string.sview_pulse_error, // добавить в strings.xml
+                        e.javaClass.simpleName
+                    )
+                }
+            }
+        }
+
+        val pulseResultReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                if (intent?.action != "com.sviewoverlay.s5.ACTION_PULSE_RESULT") return
+                val bpm = intent.getIntExtra("bpm", 0)
+                val status = intent.getStringExtra("status") ?: ""
+                val measuring = intent.getBooleanExtra("isMeasuring", false)
+
+                isPulseMeasuring = measuring
+                pulseStatusView?.text = status
+                if (bpm > 0) {
+                    pulseBpmView?.text = bpm.toString()
+                } else if (measuring) {
+                    pulseBpmView?.text = "--"
+                }
+
+                if (measuring) {
+                    pulseToggleBtn?.text = context.getString(R.string.sview_stop)
+                    pulseToggleBtn?.setBackgroundColor("#FFC62828".toColorInt())
+                } else {
+                    pulseToggleBtn?.text = context.getString(R.string.sview_pulse_start)
+                    pulseToggleBtn?.setBackgroundColor("#FF2E7D32".toColorInt())
+                }
+            }
+        }
+
+        rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                androidx.core.content.ContextCompat.registerReceiver(
+                    context,
+                    pulseResultReceiver,
+                    android.content.IntentFilter("com.sviewoverlay.s5.ACTION_PULSE_RESULT"),
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+                )
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                if (isPulseMeasuring) {
+                    isPulseMeasuring = false
+                    sendPulseCommand("STOP")
+                }
+                try {
+                    context.unregisterReceiver(pulseResultReceiver)
+                } catch (_: Exception) {
+                }
+
+                try {
+                    val syncIntent = Intent().apply {
+                        setClassName("com.openhealth", "com.openhealth.StepTrackerService")
+                        putExtra("cmd", "SYNC_STEPS")
+                        addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        context.startForegroundService(syncIntent)
+                    } else {
+                        context.startService(syncIntent)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        })
+
+        pulseToggleBtn?.setOnClickListener {
+            sendPulseCommand(if (isPulseMeasuring) "STOP" else "START")
+        }
+
+        val stepsTextView = rootView.findViewById<TextView>(R.id.sview_steps_text)
+
+        fun renderSteps(steps: Int) {
+            cachedStepsCount = steps.coerceAtLeast(0)
+            stepsTextView?.text = context.getString(R.string.sview_steps_format, cachedStepsCount)
+        }
+
+        fun syncStepsFromOpenHealth() {
+            val targetPkg = "com.openhealth"
+            if (!isHealthInstalled(targetPkg)) return
+            try {
+                val intent = Intent().apply {
+                    setClassName(targetPkg, "$targetPkg.StepTrackerService")
+                    putExtra("cmd", "SYNC_STEPS")
+                    addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val stepsReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                if (intent?.action != "com.sviewoverlay.s5.ACTION_STEPS_UPDATE") return
+                val steps = intent.getIntExtra("steps", -1)
+                if (steps >= 0) {
+                    renderSteps(steps)
+                }
+            }
+        }
+
+        rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                renderSteps(cachedStepsCount)
+                androidx.core.content.ContextCompat.registerReceiver(
+                    context,
+                    stepsReceiver,
+                    android.content.IntentFilter("com.sviewoverlay.s5.ACTION_STEPS_UPDATE"),
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+                )
+                syncStepsFromOpenHealth()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                try {
+                    context.unregisterReceiver(stepsReceiver)
+                } catch (_: Exception) {
+                }
+                syncStepsFromOpenHealth()
+            }
+        })
+
         renderNotifications()
         SViewNotificationService.onNotificationsUpdated = {
             rootView.post { renderNotifications() }
@@ -267,9 +443,9 @@ object SViewUIHelper {
 
                 // 3. Обновляем текстовую подпись
                 batteryView.text = if (isCharging) {
-                    "$pct% • ${context.getString(R.string.sview_charging)}"
+                    context.getString(R.string.sview_battery_charging, pct, context.getString(R.string.sview_charging))
                 } else {
-                    "$pct%"
+                    context.getString(R.string.sview_battery_percent, pct)
                 }
             }
         }
@@ -385,7 +561,7 @@ object SViewUIHelper {
                     }
                 }
             } else {
-                musicTitleView?.text = "Music"
+                musicTitleView?.text = context.getString(R.string.sview_unknown_audio)
                 btnMusicPlayPause?.setImageResource(
                     if (isSystemMusicPlaying) R.drawable.music_control_btn_pause_normal else R.drawable.music_control_btn_play_normal
                 )
@@ -515,7 +691,7 @@ object SViewUIHelper {
                 }
                 viewFlipper.displayedChild = 5
             } else {
-                // Сбрасываем кэш и останавливаем таймер при завершения звонка.
+                // Сбрасываем кэш и останавливаем таймер при завершении звонка.
                 cachedCallerNumber = ""
                 cachedContactInfo = null
                 callTimerView.stop()
@@ -530,12 +706,12 @@ object SViewUIHelper {
 
         fun updateAudioIcons() {
             speakerBtn.setImageResource(
-                if (isSpeakerActive) R.drawable.during_call_btn_speaker_normal_on
-                else R.drawable.during_call_btn_speaker_normal
+                if (isSpeakerActive) R.drawable.call_btn_speaker_normal_on
+                else R.drawable.call_btn_speaker_normal
             )
             muteBtn.setImageResource(
-                if (isMuteActive) R.drawable.during_call_btn_mute_normal_on
-                else R.drawable.during_call_btn_mute_normal
+                if (isMuteActive) R.drawable.call_btn_mute_normal_on
+                else R.drawable.call_btn_mute_normal
             )
         }
         // Переключение громкой связи
@@ -595,7 +771,7 @@ object SViewUIHelper {
 
 
         // Применение шрифта.
-        applyFont(context, config.fontKey, clockView, dateView, batteryView)
+        applyFont(context, config.fontKey, clockView, dateView, batteryView, stepsTextView, weatherView)
 
         val fontsListContainer = rootView.findViewById<LinearLayout>(R.id.fonts_list_container)
 
@@ -656,7 +832,14 @@ object SViewUIHelper {
                     setOnClickListener {
                         config.fontKey = key
                         config.save(context)
-                        applyFont(context, key, clockView, dateView, batteryView)
+                        val targets = listOfNotNull(
+                            clockView,
+                            dateView,
+                            batteryView,
+                            stepsTextView,
+                            weatherView
+                        ).toTypedArray()
+                        applyFont(context, key, *targets)
                         renderFontsList()
                     }
                 }
@@ -695,14 +878,20 @@ object SViewUIHelper {
         rootView.findViewById<View>(R.id.menu_item_geometry)
             ?.setOnClickListener { viewFlipper.displayedChild = 4 }
         // Открытие "Другое", И его под-пункты.
-        listOf(R.id.btn_open_extra, R.id.btn_notif_back, R.id.btn_fonts_back).forEach { id ->
-            rootView.findViewById<View>(id)?.setOnClickListener { viewFlipper.displayedChild = 6 }
+        listOf(R.id.btn_open_extra, R.id.btn_notif_back, R.id.btn_fonts_back, R.id.btn_pulse_back).forEach { id ->
+            rootView.findViewById<View>(id)?.setOnClickListener {
+                if (isPulseMeasuring) {
+                    isPulseMeasuring = false
+                    sendPulseCommand("STOP")
+                }
+                viewFlipper.displayedChild = 6 }
         }
         rootView.findViewById<View>(R.id.menu_item_notifications)
             ?.setOnClickListener { viewFlipper.displayedChild = 1 }
         rootView.findViewById<View>(R.id.menu_item_fonts)
             ?.setOnClickListener { viewFlipper.displayedChild = 7 }
-
+        rootView.findViewById<View>(R.id.menu_item_pulse)
+            ?.setOnClickListener { viewFlipper.displayedChild = 8 }
     }
 
     data class ContactInfo(
@@ -710,6 +899,66 @@ object SViewUIHelper {
         val photo: android.graphics.Bitmap?
     )
 
+    private fun resolveIsDaytime(
+        sunriseMillis: Long,
+        sunsetMillis: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (sunriseMillis in 1..<sunsetMillis) {
+            return nowMillis in sunriseMillis until sunsetMillis
+        }
+        val hour = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+            .get(java.util.Calendar.HOUR_OF_DAY)
+        return hour in 7 until 20
+    }
+    private fun resolveWeatherIcon(weatherCode: Int, isDay: Boolean = true): Int {
+        return when (weatherCode) {
+            0, 1 -> if (isDay) R.drawable.weather_icon_s_01 else R.drawable.weather_icon_s_18
+            2 -> if (isDay) R.drawable.weather_icon_s_02 else R.drawable.weather_icon_s_19
+            3 -> R.drawable.weather_icon_s_03
+            45, 48 -> if (isDay) R.drawable.weather_icon_s_05 else R.drawable.weather_icon_s_17
+            51, 53, 55, 61, 63, 65 -> if (isDay) R.drawable.weather_icon_s_04 else R.drawable.weather_icon_s_21
+            56, 57, 66, 67 -> R.drawable.weather_icon_s_13
+            71, 73, 75, 77 -> R.drawable.weather_icon_s_12
+            80, 81, 82 -> if (isDay) R.drawable.weather_icon_s_06 else R.drawable.weather_icon_s_21
+            85, 86 -> if (isDay) R.drawable.weather_icon_s_11 else R.drawable.weather_icon_s_20
+            95 -> if (isDay) R.drawable.weather_icon_s_08 else R.drawable.weather_icon_s_22
+            96, 99 -> R.drawable.weather_icon_s_10
+            else -> R.drawable.weather_icon_s_03
+        }
+    }
+
+    private fun bindWeatherWidget(
+        context: Context,
+        rootView: View,
+        onTextViewReady: (TextView?) -> Unit
+    ) {
+        val weatherText = rootView.findViewById<TextView>(R.id.sview_weather_text)
+        val weatherIcon = rootView.findViewById<ImageView>(R.id.sview_weather_icon)
+        onTextViewReady(weatherText)
+
+        fun render(
+            tempText: String,
+            weatherCode: Int,
+            sunriseMillis: Long = 0L,
+            sunsetMillis: Long = 0L
+        ) {
+            weatherText?.text = tempText
+            val isDay = resolveIsDaytime(sunriseMillis, sunsetMillis)
+            weatherIcon?.setImageResource(resolveWeatherIcon(weatherCode, isDay))
+        }
+
+        // Вывод последних прогнозов, Бывавших в кэше.
+        WeatherRepository.getCachedWeather(context)?.let { cached ->
+            render(cached.tempText, cached.weatherCode, cached.sunriseMillis, cached.sunsetMillis)
+        }
+
+        WeatherRepository.refreshWeather(context, force = false) { latest ->
+            if (latest != null) {
+                render(latest.tempText, latest.weatherCode, latest.sunriseMillis, latest.sunsetMillis)
+            }
+        }
+    }
     private fun getContactInfo(context: Context, phoneNumber: String): ContactInfo {
         if (phoneNumber.isEmpty()) return ContactInfo("", null)
         try {

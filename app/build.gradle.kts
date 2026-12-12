@@ -22,7 +22,6 @@ android {
         versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
     }
     signingConfigs {
         create("release") {
@@ -35,6 +34,17 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main") {
+            res.srcDirs(
+                "src/main/res",
+                "src/main/res-weather",
+                "src/main/res-wallpapers",
+                "src/main/res-media",
+                "src/main/res-call"
+            )
+        }
+    }
     lint {
         disable += "ExpiredTargetSdkVersion"
     }

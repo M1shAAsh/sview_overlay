@@ -18,8 +18,9 @@
 
         <ImageView
             android:id="@+id/btn_geometry_back"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="10dp"
             android:layout_marginEnd="20dp"
             android:importantForAccessibility="no"
             android:scaleType="fitCenter"
@@ -46,7 +47,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="@string/sview_apply"
-            android:textColor="#FFF"
+            android:textColor="#FFFFFF"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -108,7 +109,8 @@
                     android:hint="350"
                     android:inputType="number"
                     android:textColor="#FFFFFFFF"
-                    android:textSize="16sp" />
+                    android:textSize="16sp"
+                    tools:ignore="HardcodedText" />
 
                 <TextView
                     android:id="@+id/btn_width_plus"
@@ -148,7 +150,7 @@
                     android:layout_height="48dp"
                     android:layout_marginStart="6dp"
                     android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_tw_text"
+                    android:background="@drawable/bg_tw_step_btn"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
@@ -167,7 +169,8 @@
                     android:hint="315"
                     android:inputType="number"
                     android:textColor="#FFFFFFFF"
-                    android:textSize="16sp" />
+                    android:textSize="16sp"
+                    tools:ignore="HardcodedText" />
 
                 <TextView
                     android:id="@+id/btn_height_plus"
@@ -226,7 +229,8 @@
                     android:hint="0"
                     android:inputType="numberSigned"
                     android:textColor="#FFFFFFFF"
-                    android:textSize="16sp" />
+                    android:textSize="16sp"
+                    tools:ignore="HardcodedText" />
 
                 <TextView
                     android:id="@+id/btn_x_plus"
@@ -286,7 +290,7 @@
                     android:inputType="numberSigned"
                     android:textColor="#FFFFFFFF"
                     android:textSize="16sp"
-                    tools:ignore="TouchTargetSizeCheck" />
+                    tools:ignore="HardcodedText,TouchTargetSizeCheck" />
 
                 <TextView
                     android:id="@+id/btn_y_plus"

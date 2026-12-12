@@ -5,8 +5,8 @@
 </div>
 
 ## Features
-* **Hardware:** Overlay can be shown, Only when cover is closed. Also, It has to auto detect a hall sensor.
-* **Tap through window!** It use system setting (high touch sensitivity), And that setting working only with overlay showing.
+* **Hardware:** Overlay can be shown, Only when cover is closed. Also, It has to auto-detect a hall sensor.
+* **Tap through window!** It uses system setting (high touch sensitivity), And that setting working only with overlay showing.
 * **Showing on lock-screen.** Overlay also can be shown when phone is unlock, And while on lock-screen.
 * **Calling window:** If you on Android 9 (full compatibility), You can to answer calls, Look to contact name and picture, Also you can mute microphone and turn to other speaker.
 * **Notifications:** You can view notifications, While your cover is close. Also, you can clean them, By touching.

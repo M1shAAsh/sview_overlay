@@ -1,7 +1,11 @@
 <resources>
     <string name="app_name">S-View Window</string>
+
+
     <string name="sview_choose_wallpaper">Choose wallpaper</string>
     <string name="sview_settings_title">Settings</string>
+
+
     <string name="sview_notifications_title">Notifications</string>
     <string name="sview_no_notifications">No Notifications</string>
     <string name="sview_window_geometry_title">Window Geometry</string>
@@ -14,20 +18,35 @@
     <string name="minus" translatable="false">-</string>
     <string name="sview_unknown_number">Unknown Number</string>
     <string name="sview_incoming_call">Incoming call</string>
-    <string name="sview_fonts_title">Fonts and Colors</string>
+    <string name="sview_fonts_title">Fonts</string>
     <string name="sview_other_title">Other</string>
     <string name="sview_add_custom_font">Add font (ttf,otf)</string>
+    <string name="sview_battery_charging">%1$d%% • %2$s</string>
+    <string name="sview_battery_percent">%1$d%%</string>
+    <string name="sview_pulse_title">Pulse Measure</string>
+    <string name="sview_pulse_idle">Tap \"Measure\" and place finger on sensor.</string>
+    <string name="sview_pulse_start">Measure</string>
+    <string name="sview_stop">Stop</string>
+    <string name="sview_pulse_app_missing">OpenHealth app not installed.</string>
+    <string name="sview_steps_format">%1$d</string>
+    <string name="sview_restart_service">Restart SViewOverlay</string>
+    <string name="sview_menu">SViewOverlay Settings</string>
+    <string name="menu_getevent_get">Getting getevent path…</string>
+    <string name="menu_getevent_no_paths">getevent path not founded!</string>
+    <string name="menu_hall">Hall Sensor</string>
+    <string name="menu_save">Save</string>
+    <string name="menu_cancel">Cancel</string>
+    <string name="menu_update">Update</string>
+    <string name="weather_city">City</string>
+    <string name="weather_lat">Latitude</string>
+    <string name="weather_lon">Longitude</string>
+    <string name="weather_set_manual">Set coordinates</string>
+    <string name="weather_format">%1$s (%2$s)</string>
+    <string name="weather_settings">Weather Settings</string>
+    <string name="weather_updated_toast">Weather updated: %1$s</string>
+    <string name="sview_unknown_audio">Music</string>
+    <string name="sview_pulse_error">Error when starting service: %1$s</string>
     <string name="sview_charging">Charging</string>
-    <string name="audio_playing">Audio Playing</string>
-    <!-- System Module MainActivity -->
-    <string name="mod_title">SView Overlay • System Module</string>
-    <string name="mod_btn_restart">Restart service</string>
-    <string name="mod_toast_restarted">Service restarted.</string>
-    <string name="mod_btn_pick_wallpaper">Select Wallpaper</string>
-    <string name="mod_btn_pick_font">Add Custom Font (.ttf / .otf)</string>
-    <string name="mod_chooser_wallpaper">Select Wallpaper</string>
-    <string name="mod_chooser_font">Select Font (.ttf / .otf)</string>
-    <string name="mod_toast_wallpaper_applied">Custom wallpaper applied</string>
-    <string name="mod_toast_font_added">Font %1$s added</string>
+    <string name="weather_format_label">Temperature format</string>
 
 </resources>

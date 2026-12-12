@@ -13,7 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
-
 keystore.properties
-*.jks
-*.keystore
+dist/
+*.apk
+/debug.keystore
+/index.html
+/.idea/inspectionProfiles/Project_Default.xml
+/script.js
+/styles.css

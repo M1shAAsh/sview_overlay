@@ -32,6 +32,7 @@
             <include layout="@layout/page_sview_call" />
             <include layout="@layout/page_sview_other" />
             <include layout="@layout/page_sview_fonts"/>
+            <include layout="@layout/page_sview_pulse"/>
 
         </ViewFlipper>
     </FrameLayout>
