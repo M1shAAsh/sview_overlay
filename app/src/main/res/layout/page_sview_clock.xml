@@ -148,8 +148,8 @@
                 android:textSize="20sp"
                 android:shadowColor="#CC000000"
                 android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="2"
+                android:shadowDy="2"
+                android:shadowRadius="4"
                 tools:ignore="HardcodedText" />
             </LinearLayout>
 

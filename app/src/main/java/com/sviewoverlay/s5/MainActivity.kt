@@ -11,14 +11,29 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.graphics.toColorInt
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.Executors
+import org.json.JSONObject
 
 class MainActivity : Activity() {
 
@@ -91,6 +106,7 @@ class MainActivity : Activity() {
         val btnSetHall = makeActionButton(getString(R.string.menu_hall)) {
             showHallSensorDialog()
         }
+
         val btnSetWeather = makeActionButton(getString(R.string.weather_settings)) {
             showWeatherSettingsDialog()
         }
@@ -104,29 +120,28 @@ class MainActivity : Activity() {
 
         setContentView(rootLayout)
     }
+
     private fun showHallSensorDialog() {
         val config = SViewConfig.load(this)
-        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val executor = Executors.newSingleThreadExecutor()
         val mainHandler = Handler(Looper.getMainLooper())
 
         var paths = emptyList<String>()
         var selectedIndex = -1
 
-        val adapter = android.widget.ArrayAdapter(
+        val adapter = ArrayAdapter(
             this,
             android.R.layout.simple_list_item_single_choice,
             mutableListOf(getString(R.string.menu_getevent_get))
         )
-import java.io.FileOutputStream
 
-        val listView = android.widget.ListView(this).apply {
-            choiceMode = android.widget.ListView.CHOICE_MODE_SINGLE
+        val listView = ListView(this).apply {
+            choiceMode = ListView.CHOICE_MODE_SINGLE
             this.adapter = adapter
             setOnItemClickListener { _, _, position, _ ->
                 selectedIndex = position
             }
         }
-class MainActivity : Activity() {
 
         fun reloadDevices() {
             adapter.clear()
@@ -228,7 +243,7 @@ class MainActivity : Activity() {
             buttons.forEach { btn ->
                 btn?.apply {
                     maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    ellipsize = TextUtils.TruncateAt.END
                     minWidth = 0
                     minimumWidth = 0
                     setPadding(horizPad, paddingTop, horizPad, paddingBottom)
@@ -246,7 +261,7 @@ class MainActivity : Activity() {
 
     private fun notifyHallSensorReload() {
         val intent = Intent(this, SViewService::class.java).apply {
-            action = "ACTION_RELOAD_HALL_SENSOR"
+            action = SViewService.ACTION_RELOAD_HALL_SENSOR
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
@@ -271,7 +286,7 @@ class MainActivity : Activity() {
         val gap = (8 * density).toInt()
 
         val searchHandler = Handler(Looper.getMainLooper())
-        val searchExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val searchExecutor = Executors.newSingleThreadExecutor()
         var pendingSearch: Runnable? = null
         var suggestions = emptyList<CitySuggestion>()
         var applyingSuggestion = false
@@ -281,13 +296,13 @@ class MainActivity : Activity() {
             setPadding(pad, pad, pad, pad)
         }
 
-        val suggestionAdapter = android.widget.ArrayAdapter<CitySuggestion>(
+        val suggestionAdapter = ArrayAdapter<CitySuggestion>(
             this,
             android.R.layout.simple_dropdown_item_1line,
             mutableListOf()
         )
 
-        val cityInput = android.widget.AutoCompleteTextView(this).apply {
+        val cityInput = AutoCompleteTextView(this).apply {
             hint = getString(R.string.weather_city)
             setText(config.weatherCityName)
             setAdapter(suggestionAdapter)
@@ -298,7 +313,7 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = gap }
         }
 
-        val manualCoordsBox = android.widget.CheckBox(this).apply {
+        val manualCoordsBox = CheckBox(this).apply {
             text = getString(R.string.weather_set_manual)
             isChecked = config.weatherUseManualCords
             layoutParams = LinearLayout.LayoutParams(
@@ -307,25 +322,23 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = gap }
         }
 
-        val latInput = android.widget.EditText(this).apply {
+        val latInput = EditText(this).apply {
             hint = getString(R.string.weather_lat)
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            inputType = InputType.TYPE_CLASS_NUMBER or
+                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                    InputType.TYPE_NUMBER_FLAG_SIGNED
             setText(config.weatherLat.toString())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = gap }
         }
-    private val PICK_WALLPAPER_REQ = 1001
-    private val PICK_FONT_REQ = 1002
 
-        val lonInput = android.widget.EditText(this).apply {
+        val lonInput = EditText(this).apply {
             hint = getString(R.string.weather_lon)
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            inputType = InputType.TYPE_CLASS_NUMBER or
+                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                    InputType.TYPE_NUMBER_FLAG_SIGNED
             setText(config.weatherLon.toString())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -348,7 +361,7 @@ class MainActivity : Activity() {
         }
 
         @Suppress("UseSwitchCompatOrMaterialCode")
-        val temperatureSwitch = android.widget.Switch(this).apply {
+        val temperatureSwitch = Switch(this).apply {
             val isFahrenheit = config.weatherTempUnit.equals("F", ignoreCase = true)
             isChecked = isFahrenheit
             val label = getString(R.string.weather_format_label)
@@ -369,10 +382,10 @@ class MainActivity : Activity() {
             applyingSuggestion = false
         }
 
-        cityInput.addTextChangedListener(object : android.text.TextWatcher {
+        cityInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) {
+            override fun afterTextChanged(s: Editable?) {
                 if (applyingSuggestion) return
                 pendingSearch?.let { searchHandler.removeCallbacks(it) }
 
@@ -402,55 +415,8 @@ class MainActivity : Activity() {
                 }
                 pendingSearch = task
                 searchHandler.postDelayed(task, 400L)
-        // Обработка вызовов из Overlay...
-        when (intent?.action) {
-            "ACTION_PICK_WALLPAPER" -> {
-                openWallpaperPicker()
-                return
-            }
-            "ACTION_PICK_FONT" -> {
-                openFontPicker()
-                return
-            }
-        }
-
-        // Проверяем статус сервиса.
-        startSViewService()
-
-        // Управление сервисом через меню.
-        val density = resources.displayMetrics.density
-        val pad = (20 * density).toInt()
-
-        val rootLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor("#121212".toColorInt())
-            setPadding(pad, pad * 2, pad, pad)
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-
-        val titleView = TextView(this).apply {
-            text = getString(R.string.mod_title)
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-        }
-
-        fun makeActionButton(label: String, onClick: () -> Unit): Button {
-            return Button(this).apply {
-                text = label
-                setTextColor(Color.WHITE)
-                setBackgroundColor("#2A2A2A".toColorInt())
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    bottomMargin = (12 * density).toInt()
-                }
-                setOnClickListener { onClick() }
             }
         })
-        }
 
         container.addView(cityInput)
         container.addView(manualCoordsBox)
@@ -491,21 +457,21 @@ class MainActivity : Activity() {
     }
 
     private fun fetchCitySuggestions(query: String): List<CitySuggestion> {
-        var conn: java.net.HttpURLConnection? = null
+        var conn: HttpURLConnection? = null
         return try {
-            val encoded = java.net.URLEncoder.encode(query, "UTF-8")
-            val url = java.net.URL(
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val url = URL(
                 "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=5&language=ru&format=json"
             )
-            conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+            conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
                 readTimeout = 5000
                 requestMethod = "GET"
             }
-            if (conn.responseCode != java.net.HttpURLConnection.HTTP_OK) return emptyList()
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) return emptyList()
 
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val root = org.json.JSONObject(body)
+            val root = JSONObject(body)
             val results = root.optJSONArray("results") ?: return emptyList()
 
             val list = mutableListOf<CitySuggestion>()
@@ -536,27 +502,9 @@ class MainActivity : Activity() {
             emptyList()
         } finally {
             conn?.disconnect()
-        val btnRestartService = makeActionButton(getString(R.string.mod_btn_restart)) {
-            stopService(Intent(this, SViewService::class.java))
-            startSViewService()
-            Toast.makeText(this, getString(R.string.mod_toast_restarted), Toast.LENGTH_SHORT).show()
         }
-
-        val btnPickWallpaper = makeActionButton(getString(R.string.mod_btn_pick_wallpaper)) {
-            openWallpaperPicker()
-        }
-
-        val btnPickFont = makeActionButton(getString(R.string.mod_btn_pick_font)) {
-            openFontPicker()
-        }
-
-        rootLayout.addView(titleView)
-        rootLayout.addView(btnRestartService)
-        rootLayout.addView(btnPickWallpaper)
-        rootLayout.addView(btnPickFont)
-
-        setContentView(rootLayout)
     }
+
     private fun startSViewService() {
         val serviceIntent = Intent(this, SViewService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -1,5 +1,6 @@
 package com.sviewoverlay.s5
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import java.io.BufferedReader
 import java.io.DataOutputStream
 import java.io.InputStreamReader
@@ -34,6 +36,15 @@ class SViewService : Service() {
     private var lastCoverClosedState: Boolean? = null
     private var sensorThread: Thread? = null
     private var activeSuProcess: Process? = null
+
+    companion object {
+        var currentCallerNumber: String = ""
+        var isRinging: Boolean = false
+        var isOffhook: Boolean = false
+        var callStartTime: Long = 0L // <-- Запоминаем время начала беседы
+        var onCallStateChanged: (() -> Unit)? = null
+        const val ACTION_RELOAD_HALL_SENSOR = "com.sviewoverlay.s5.ACTION_RELOAD_HALL_SENSOR"
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,9 +69,8 @@ class SViewService : Service() {
                     SViewUIHelper.applyWallpaper(this, wallpaperImage, "custom")
                 }
             }
-            "ACTION_RELOAD_HALL_SENSOR" -> {
+            ACTION_RELOAD_HALL_SENSOR -> {
                 reloadHallSensorMonitor()
-                return START_STICKY
             }
         }
         return START_STICKY
@@ -119,7 +129,7 @@ class SViewService : Service() {
                             if (isClosed != lastCoverClosedState) {
                                 lastCoverClosedState = isClosed
                                 if (isClosed) {
-                                    os.writeBytes("echo 'glove_mode,1' > /sys/class/sec/tsp/cmd && cat /sys/class/sec/tsp/cmd_result > /dev/null\n")
+                                    os.writeBytes("echo 'glove_mode,1' > /sys/class/sec/tsp/cmd ; cat /sys/class/sec/tsp/cmd_result > /dev/null\n")
                                     os.writeBytes("settings put system high_touch_sensitivity 1\n")
                                     os.flush()
                                     mainHandler.post { showOverlay() }
@@ -163,17 +173,47 @@ class SViewService : Service() {
         isMonitoring = false
         lastCoverClosedState = null
 
-        sensorThread?.interrupt()
+        val oldThread = sensorThread
         sensorThread = null
+        oldThread?.interrupt()
 
+        val proc = activeSuProcess
+        activeSuProcess = null
         try {
-            activeSuProcess?.destroy()
+            proc?.outputStream?.write("exit\n".toByteArray())
+            proc?.outputStream?.flush()
         } catch (_: Exception) {
         }
-        activeSuProcess = null
+        try {
+            proc?.outputStream?.close()
+        } catch (_: Exception) {
+        }
+        try {
+            proc?.inputStream?.close()
+        } catch (_: Exception) {
+        }
+        try {
+            proc?.errorStream?.close()
+        } catch (_: Exception) {
+        }
+        try {
+            proc?.destroy()
+        } catch (_: Exception) {
+        }
+
+        try {
+            Runtime.getRuntime().exec(arrayOf("su", "-c", "killall getevent 2>/dev/null || true"))
+        } catch (_: Exception) {
+        }
+
+        try {
+            oldThread?.join(500)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
-    private class HeadsUpController {
+    private object HeadsUpController {
         private val executor = Executors.newSingleThreadExecutor()
 
         @Volatile
@@ -246,8 +286,8 @@ class SViewService : Service() {
 
     @Suppress("DEPRECATION")
     private fun showOverlay() {
-        headsUpController.suppress() // Не показываем всплывающие ока при активном Overlay.
-        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
+        HeadsUpController.suppress() // Не показываем всплывающие ока при активном Overlay.
+        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
 
         // Если телефон на экране блокировки - Запустить SViewLockService
         if (keyguardManager.isKeyguardLocked) {
@@ -299,7 +339,7 @@ class SViewService : Service() {
     }
 
     private fun hideOverlay() {
-        headsUpController.restore() // Показываем всплывашки, После выхода Overlay.
+        HeadsUpController.restore() // Показываем всплывашки, После выхода Overlay.
         // Закрытие SViewLockService.
         sendBroadcast(Intent("com.sviewoverlay.s5.CLOSE_LOCK_ACTIVITY").setPackage(packageName))
 
@@ -309,17 +349,6 @@ class SViewService : Service() {
             overlayView = null
         }
     }
-
-    companion object {
-        var currentCallerNumber: String = ""
-        var isRinging: Boolean = false
-        var isOffhook: Boolean = false
-        var callStartTime: Long = 0L // <-- Запоминаем время начала беседы
-        var onCallStateChanged: (() -> Unit)? = null
-
-        const val ACTION_RELOAD_HALL_SENSOR = "com.sviewoverlay.s5.ACTION_RELOAD_HALL_SENSOR"
-    }
-
 
     @Suppress("DEPRECATION")
     private val callReceiver = object : android.content.BroadcastReceiver() {
@@ -412,7 +441,7 @@ class SViewService : Service() {
         unregisterReceiver(callReceiver)
         isMonitoring = false
         sensorThread?.interrupt()
-        headsUpController.shutdown()
+        HeadsUpController.shutdown()
         hideOverlay()
     }
 
