@@ -36,7 +36,7 @@
 * Install module from your Root-Manager (not from recovery!), Reboot. All permissions and SU Will granted after that.
 * KernelSU Users need to grant SU manually.
 ## Configuration on other models (Note3+, S5+)
-* **Hall Sensor** Detect automatically after service launch (if not, go to `/dev/input/event13`).
+* **Hall Sensor** You need set path (/dev/input/event**) From manager. Supported marked as "[0005]".
 * **Window Geometry** - For change geometry, You can change from overlay settings, Or edit `/sdcard/Android/data/com.sviewoverlay.s5/files/user_config.json`.
 * **Your Fonts** - You can place .ttf/.otf in `/sdcard/Android/data/com.sviewoverlay.s5/files/fonts/`, or through overlay menu.
 
