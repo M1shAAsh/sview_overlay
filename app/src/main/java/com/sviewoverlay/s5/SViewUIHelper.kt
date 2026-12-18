@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -279,7 +280,7 @@ object SViewUIHelper {
                     putExtra("cmd", cmd)
                     addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                 }
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
@@ -345,7 +346,7 @@ object SViewUIHelper {
                         putExtra("cmd", "SYNC_STEPS")
                         addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                     }
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         context.startForegroundService(syncIntent)
                     } else {
                         context.startService(syncIntent)
@@ -366,16 +367,20 @@ object SViewUIHelper {
             stepsTextView?.text = context.getString(R.string.sview_steps_format, cachedStepsCount)
         }
 
-        fun syncStepsFromOpenHealth() {
+        fun requestStepsFromOHealth(context: Context) {
             val targetPkg = "com.openhealth"
-            if (!isHealthInstalled(targetPkg)) return
+            try {
+                context.packageManager.getPackageInfo(targetPkg, 0)
+            } catch (_: Exception) {
+                return
+            }
+
             try {
                 val intent = Intent().apply {
                     setClassName(targetPkg, "$targetPkg.StepTrackerService")
                     putExtra("cmd", "SYNC_STEPS")
-                    addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                 }
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
@@ -395,22 +400,22 @@ object SViewUIHelper {
 
         rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
+                val appContext = v.context.applicationContext
                 renderSteps(cachedStepsCount)
                 androidx.core.content.ContextCompat.registerReceiver(
-                    context,
+                    appContext,
                     stepsReceiver,
                     android.content.IntentFilter("com.sviewoverlay.s5.ACTION_STEPS_UPDATE"),
                     androidx.core.content.ContextCompat.RECEIVER_EXPORTED
                 )
-                syncStepsFromOpenHealth()
+                requestStepsFromOHealth(appContext)
             }
 
             override fun onViewDetachedFromWindow(v: View) {
                 try {
-                    context.unregisterReceiver(stepsReceiver)
+                    v.context.applicationContext.unregisterReceiver(stepsReceiver)
                 } catch (_: Exception) {
                 }
-                syncStepsFromOpenHealth()
             }
         })
 
@@ -738,7 +743,7 @@ object SViewUIHelper {
 
         // Принять вызов.
         answerBtn.setOnClickListener {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 try {
                     val telecom =
                         context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
@@ -750,7 +755,7 @@ object SViewUIHelper {
 
         // Отклонить или завершить вызов.
         rejectBtn.setOnClickListener {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 try {
                     val telecom =
                         context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager

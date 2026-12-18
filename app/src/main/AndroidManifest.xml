@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="com.openhealth.permission.CONTROL_PULSE" />
+    <uses-permission android:name="com.openhealth.permission.SYNC_STEPS"/>
 
     <application
         android:allowBackup="true"

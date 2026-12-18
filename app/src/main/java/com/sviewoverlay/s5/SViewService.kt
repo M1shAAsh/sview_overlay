@@ -44,7 +44,8 @@ class SViewService : Service() {
         val callFilter =
             android.content.IntentFilter(android.telephony.TelephonyManager.ACTION_PHONE_STATE_CHANGED)
         registerReceiver(callReceiver, callFilter)
-
+        val screenFilter = android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)
+        registerReceiver(screenOffReceiver, screenFilter)
         // Сброс HeadsUp.
         headsUpController = HeadsUpController()
         // Запускаем фоновый опрос датчика Холла сразу при старте службы
@@ -248,28 +249,75 @@ class SViewService : Service() {
     }
 
 
-    @Suppress("DEPRECATION")
-    private fun showOverlay() {
-        headsUpController.suppress() // Не показываем всплывающие ока при активном Overlay.
-        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
-
-        // Если телефон на экране блокировки - Запустить SViewLockService
-        if (keyguardManager.isKeyguardLocked) {
-            if (!SViewLockService.isRunning) {
-                val lockIntent = Intent(this, SViewLockService::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                }
-                startActivity(lockIntent)
+    private val screenOffReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && lastCoverClosedState == true) {
+                mainHandler.postDelayed({
+                    if (lastCoverClosedState == true) {
+                        syncOverlayForCurrentState()
+                    }
+                }, 100L)
             }
+        }
+    }
+    @Suppress("DEPRECATION")
+    private fun destroyUnlockedOverlay() {
+        if (overlayView != null) {
+            try {
+                windowManager.removeView(overlayView)
+            } catch (_: Exception) {
+            }
+            overlayView = null
+        }
+    }
+
+    private fun launchLockActivity() {
+        if (!SViewLockService.isRunning) {
+            val lockIntent = Intent(this, SViewLockService::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            }
+            startActivity(lockIntent)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isDeviceLockedNow(): Boolean {
+        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
+        return keyguardManager.isKeyguardLocked
+    }
+
+    private fun syncOverlayForCurrentState() {
+        if (lastCoverClosedState != true) {
+            hideOverlay()
             return
         }
 
-        // Если телефон разблокирован - Запустить WindowManager
+        if (isDeviceLockedNow()) {
+            headsUpController.suppress()
+            destroyUnlockedOverlay()
+            launchLockActivity()
+        } else {
+            // Если телефон разблокирован, закрываем LockActivity и показываем обычный overlayView
+            sendBroadcast(Intent("com.sviewoverlay.s5.CLOSE_LOCK_ACTIVITY").setPackage(packageName))
+            showOverlay()
+        }
+    }
+
+    private fun showOverlay() {
+        headsUpController.suppress()
+
+        if (isDeviceLockedNow()) {
+            destroyUnlockedOverlay()
+            launchLockActivity()
+            return
+        }
+
         if (overlayView != null) return
 
         val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
+            @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
         }
 
@@ -286,6 +334,7 @@ class SViewService : Service() {
         val inflater = getSystemService(LAYOUT_INFLATER_SERVICE) as LayoutInflater
         val view = inflater.inflate(R.layout.overlay_sview, FrameLayout(this), false)
 
+        @Suppress("DEPRECATION")
         view.systemUiVisibility = (
                 View.SYSTEM_UI_FLAG_FULLSCREEN or
                         View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -303,17 +352,10 @@ class SViewService : Service() {
     }
 
     private fun hideOverlay() {
-        headsUpController.restore() // Показываем всплывашки, После выхода Overlay.
-        // Закрытие SViewLockService.
+        headsUpController.restore()
         sendBroadcast(Intent("com.sviewoverlay.s5.CLOSE_LOCK_ACTIVITY").setPackage(packageName))
-
-        // Так-же закрытие обычного WindowManager.
-        if (overlayView != null) {
-            windowManager.removeView(overlayView)
-            overlayView = null
-        }
+        destroyUnlockedOverlay()
     }
-
     companion object {
         var currentCallerNumber: String = ""
         var isRinging: Boolean = false
@@ -418,6 +460,10 @@ class SViewService : Service() {
         sensorThread?.interrupt()
         headsUpController.shutdown()
         hideOverlay()
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
